@@ -1,0 +1,527 @@
+#!/usr/bin/env python3
+"""End-to-end Playwright verification for ATELIER IVE."""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import pathlib
+import re
+import socketserver
+import sys
+import threading
+from urllib.parse import urlparse
+
+from playwright.sync_api import expect, sync_playwright
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+CHROME_PATH = "/usr/bin/google-chrome"
+
+KNOWN_ERA_TITLES = [
+    "LOVE DIVE",
+    "I've IVE",
+    "IVE SWITCH",
+    "IVE EMPATHY",
+    "REVIVE+",
+    "Looks Can Kill",
+]
+
+KNOWN_MUSE_TOKENS = [
+    ("YUJIN", "安俞真"),
+    ("GAEUL", "金秋天"),
+    ("REI", "直井怜"),
+    ("WONYOUNG", "張員瑛"),
+    ("LIZ", "金志垣"),
+    ("LEESEO", "李賢瑞"),
+]
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".mjs": "application/javascript",
+        ".js": "application/javascript",
+        ".css": "text/css",
+        ".svg": "image/svg+xml",
+        ".woff2": "font/woff2",
+    }
+
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+class ReusableThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def log_pass(step: str) -> None:
+    print(f"[PASS] {step}", flush=True)
+
+
+def extract_canonical_era(text: str) -> str:
+    for era in KNOWN_ERA_TITLES:
+        if era.lower() in text.lower():
+            return era
+    raise AssertionError(f"Could not find known era title inside text: {text!r}")
+
+
+def extract_canonical_muse(text: str) -> tuple[str, str]:
+    upper = text.upper()
+    for en, tc in KNOWN_MUSE_TOKENS:
+        if en in upper or tc in text:
+            return (en, tc)
+    raise AssertionError(f"Could not find known member name inside text: {text!r}")
+
+
+def assert_no_horizontal_overflow(page, label: str) -> None:
+    scroll_width, inner_width = page.evaluate(
+        "() => [document.documentElement.scrollWidth, window.innerWidth]"
+    )
+    assert (
+        scroll_width <= inner_width + 1
+    ), f"{label}: horizontal overflow detected (scrollWidth={scroll_width}, innerWidth={inner_width})"
+
+
+def verify_visible_local_images(page) -> int:
+    page.locator(".preface").scroll_into_view_if_needed()
+    page.locator("#muses").scroll_into_view_if_needed()
+    cards = page.locator("#muses .muse-card")
+    card_count = cards.count()
+    for idx in range(card_count):
+        cards.nth(idx).scroll_into_view_if_needed()
+
+    page.wait_for_function(
+        """() => {
+            const imgs = Array.from(document.querySelectorAll('img'));
+            return imgs.every((img) => {
+                const rawSrc = img.getAttribute('src') || '';
+                if (!rawSrc.includes('assets/')) return true;
+                const style = window.getComputedStyle(img);
+                const rect = img.getBoundingClientRect();
+                const visible = style.display !== 'none'
+                    && style.visibility !== 'hidden'
+                    && rect.width > 0
+                    && rect.height > 0
+                    && img.offsetParent !== null;
+                return !visible || img.complete;
+            });
+        }""",
+        timeout=10000,
+    )
+
+    results = page.evaluate(
+        """() => {
+            return Array.from(document.querySelectorAll('img'))
+                .filter((img) => {
+                    const rawSrc = img.getAttribute('src') || '';
+                    if (!rawSrc.includes('assets/')) return false;
+                    const style = window.getComputedStyle(img);
+                    const rect = img.getBoundingClientRect();
+                    return style.display !== 'none'
+                        && style.visibility !== 'hidden'
+                        && rect.width > 0
+                        && rect.height > 0
+                        && img.offsetParent !== null;
+                })
+                .map((img) => ({
+                    src: img.getAttribute('src'),
+                    complete: img.complete,
+                    naturalWidth: img.naturalWidth,
+                    naturalHeight: img.naturalHeight,
+                }));
+        }"""
+    )
+
+    assert len(results) >= 8, f"Expected >= 8 visible local images, got {len(results)}"
+    for item in results:
+        assert (
+            item["complete"] and item["naturalWidth"] > 0
+        ), f"Broken local image: {item}"
+    return len(results)
+
+
+def main() -> int:
+    handler = functools.partial(QuietHandler, directory=str(REPO_ROOT))
+    server = ReusableThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{port}/index.html"
+
+    page_errors: list[str] = []
+    console_errors: list[str] = []
+    failed_requests: list[str] = []
+    bad_local_responses: list[str] = []
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(
+                executable_path=CHROME_PATH,
+                headless=True,
+                args=["--no-sandbox", "--disable-dev-shm-usage"],
+            )
+            context = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+                accept_downloads=True,
+            )
+            page = context.new_page()
+
+            def handle_route(route) -> None:
+                req = route.request
+                parsed = urlparse(req.url)
+                if parsed.scheme in ("data", "blob"):
+                    route.continue_()
+                    return
+                if parsed.hostname in ("127.0.0.1", "localhost"):
+                    route.continue_()
+                    return
+
+                rtype = req.resource_type
+                if rtype == "script":
+                    route.fulfill(
+                        status=200,
+                        content_type="application/javascript",
+                        body="/* external script stubbed */\n",
+                    )
+                elif rtype == "stylesheet":
+                    route.fulfill(
+                        status=200,
+                        content_type="text/css",
+                        body="/* external stylesheet stubbed */\n",
+                    )
+                elif rtype == "document":
+                    route.fulfill(
+                        status=200,
+                        content_type="text/html",
+                        body="<!doctype html><html><body></body></html>",
+                    )
+                elif rtype == "image":
+                    route.fulfill(
+                        status=200,
+                        content_type="image/svg+xml",
+                        body="<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>",
+                    )
+                else:
+                    route.fulfill(status=200, content_type="text/plain", body="")
+
+            page.route("**/*", handle_route)
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.on(
+                "console",
+                lambda msg: console_errors.append(msg.text)
+                if msg.type == "error"
+                else None,
+            )
+            page.on(
+                "requestfailed",
+                lambda req: failed_requests.append(
+                    f"{req.url} ({req.failure})"
+                ),
+            )
+
+            def on_response(resp) -> None:
+                parsed = urlparse(resp.url)
+                if parsed.hostname in ("127.0.0.1", "localhost") and resp.status != 200:
+                    bad_local_responses.append(f"{resp.status} {resp.url}")
+
+            page.on("response", on_response)
+
+            # ------------------------------------------------------------------
+            # A. Page Baseline & Existing Features
+            # ------------------------------------------------------------------
+            page.goto(base_url, wait_until="load")
+            assert "ATELIER IVE" in page.title(), f"Unexpected title: {page.title()!r}"
+
+            counter_text = page.locator("#debut-day-counter").inner_text().strip()
+            assert re.search(
+                r"D\+\d[\d,]*", counter_text
+            ), f"Unexpected debut counter text: {counter_text!r}"
+            log_pass(f"Baseline title & debut counter ({counter_text})")
+
+            loaded_img_count = verify_visible_local_images(page)
+            log_pass(f"All {loaded_img_count} visible local ./assets/ images loaded")
+
+            # Member modal open & close
+            page.locator("#muses .muse-card").first.click()
+            expect(page.locator("#member-modal")).to_have_attribute("aria-hidden", "false")
+            expect(page.locator("#member-modal")).to_have_class(re.compile(r"\bis-open\b"))
+            assert page.locator("#dossier-title").inner_text().strip() != ""
+            page.locator("#dossier-close-btn").click()
+            expect(page.locator("#member-modal")).to_have_attribute("aria-hidden", "true")
+            log_pass("Member modal open and close")
+
+            # Salon era switching updates #sleeve-title
+            page.locator("#salon").scroll_into_view_if_needed()
+            initial_sleeve = page.locator("#sleeve-title").inner_text().strip()
+            other_era_btn = page.locator("#era-index .era-row:not(.is-selected)").first
+            other_era_btn.click()
+            expect(page.locator("#sleeve-title")).not_to_have_text(initial_sleeve)
+            log_pass("Salon de Vinyle era switching updates #sleeve-title")
+
+            # Oracle card flip
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#oracle-card").click()
+            expect(page.locator("#oracle-card")).to_have_class(re.compile(r"\bis-flipped\b"))
+            log_pass("Lucky Vicky oracle card flips cleanly")
+
+            # Submit letter on #letter-form
+            page.locator("#tab-letters").click()
+            expect(page.locator('[data-sanctuary-panel="letters"]')).to_have_class(
+                re.compile(r"\bis-active\b")
+            )
+            before_notes = page.locator("#letters-wall-grid .letter-note").count()
+            page.locator("#letter-author-input").fill("E2E DIVE")
+            page.locator("#letter-body-input").fill("五週年快樂，從 ELEVEN 到 REVIVE+ 一直都在！")
+            page.locator("#letter-submit-btn").click()
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(
+                before_notes + 1
+            )
+            expect(page.locator("#letters-wall-grid")).to_contain_text("E2E DIVE")
+            log_pass("Letters guestbook submission persists to wall")
+
+            # ------------------------------------------------------------------
+            # B. Stage Gallery (#stage-gallery)
+            # ------------------------------------------------------------------
+            page.locator("#stage-gallery").scroll_into_view_if_needed()
+            stage_cards = page.locator("#stage-gallery .stage-card")
+            expect(stage_cards).to_have_count(8)
+            log_pass("Stage Gallery renders 8 cards initially")
+
+            page.locator('#stage-gallery [data-stage-filter="tour"]').click()
+            tour_count = stage_cards.count()
+            assert 0 < tour_count < 8, f"Expected 0 < tour_count < 8, got {tour_count}"
+            for i in range(tour_count):
+                expect(stage_cards.nth(i)).to_have_attribute("data-stage-category", "tour")
+            log_pass(f"Stage Gallery 'tour' filter shows {tour_count} matching cards")
+
+            page.locator('#stage-gallery [data-stage-filter="all"]').click()
+            expect(stage_cards).to_have_count(8)
+            log_pass("Stage Gallery 'all' filter restores 8 cards")
+
+            # Open first stage card modal
+            first_open_btn = stage_cards.first.locator(".stage-card__open-btn")
+            first_open_btn.click()
+            stage_modal = page.locator("#stage-modal")
+            expect(stage_modal).to_have_attribute("aria-hidden", "false")
+            expect(stage_modal).to_have_class(re.compile(r"\bis-open\b"))
+            track_count = stage_modal.locator(".stage-playbill__track").count()
+            assert track_count > 0, "Expected playbill setlist tracks inside #stage-modal"
+
+            first_modal_title = page.locator("#stage-modal-title").inner_text().strip()
+            page.keyboard.press("ArrowRight")
+            expect(page.locator("#stage-modal-title")).not_to_have_text(first_modal_title)
+            second_modal_title = page.locator("#stage-modal-title").inner_text().strip()
+            assert second_modal_title != ""
+            log_pass(
+                f"Stage Playbill modal opens ({track_count} tracks) & ArrowRight navigates ({first_modal_title} -> {second_modal_title})"
+            )
+
+            # Save stage and verify persistence across reload
+            before_radio_title = page.locator("#radio-track-title").inner_text().strip()
+            page.locator("#stage-modal-save-btn").click()
+            expect(page.locator("#stage-saved-count")).to_have_text("1")
+
+            page.keyboard.press("Escape")
+            expect(stage_modal).to_have_attribute("aria-hidden", "true")
+
+            page.reload(wait_until="load")
+            expect(page.locator("#stage-saved-count")).to_have_text("1")
+            log_pass("Saved stage count persists across page reload")
+
+            # Filter by saved toggle & test play button in modal
+            page.locator("#stage-gallery").scroll_into_view_if_needed()
+            page.locator("#stage-saved-toggle").click()
+            expect(stage_cards).to_have_count(1)
+
+            stage_cards.first.locator(".stage-card__open-btn").click()
+            expect(stage_modal).to_have_attribute("aria-hidden", "false")
+            page.locator("#stage-modal-play-btn").click()
+            after_radio_title = page.locator("#radio-track-title").inner_text().strip()
+            if after_radio_title == before_radio_title:
+                # If the saved stage happened to share the default initial track,
+                # advance to an adjacent stage in full gallery and verify track title change.
+                page.keyboard.press("Escape")
+                page.locator("#stage-saved-toggle").click()
+                expect(stage_cards).to_have_count(8)
+                for idx in range(8):
+                    stage_cards.nth(idx).locator(".stage-card__open-btn").click()
+                    page.locator("#stage-modal-play-btn").click()
+                    candidate = page.locator("#radio-track-title").inner_text().strip()
+                    page.keyboard.press("Escape")
+                    if candidate != before_radio_title:
+                        after_radio_title = candidate
+                        break
+            else:
+                page.keyboard.press("Escape")
+                page.locator("#stage-saved-toggle").click()
+
+            assert (
+                after_radio_title != before_radio_title
+            ), f"Expected #radio-track-title to update from {before_radio_title!r}"
+            expect(stage_modal).to_have_attribute("aria-hidden", "true")
+            expect(stage_cards).to_have_count(8)
+            log_pass(
+                f"Saved toggle filters to 1 card & #stage-modal-play-btn updates #radio-track-title ({before_radio_title} -> {after_radio_title})"
+            )
+
+            # ------------------------------------------------------------------
+            # C. Soul Album Quiz (#tab-quiz)
+            # ------------------------------------------------------------------
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-quiz").click()
+            expect(page.locator("#tab-quiz")).to_have_attribute("aria-selected", "true")
+            expect(page.locator('[data-sanctuary-panel="quiz"]')).to_have_class(
+                re.compile(r"\bis-active\b")
+            )
+            expect(page.locator("#quiz-progress-label")).to_contain_text("01 / 06")
+
+            # Answer Q1 -> 02 / 06, then go back -> 01 / 06
+            page.locator("#quiz-options-list .quiz-option").first.click()
+            expect(page.locator("#quiz-progress-label")).to_contain_text("02 / 06")
+            page.locator("#quiz-prev-btn").click()
+            expect(page.locator("#quiz-progress-label")).to_contain_text("01 / 06")
+            log_pass("Soul Quiz navigation advances Q1 -> Q2 and returns via #quiz-prev-btn")
+
+            # Complete all 6 questions
+            for step in range(6):
+                page.locator("#quiz-options-list .quiz-option").nth(step % 4).click()
+
+            result_card = page.locator("#quiz-result-card")
+            expect(result_card).to_be_visible()
+            result_era_text = page.locator("#quiz-result-era").inner_text().strip()
+            result_muse_text = page.locator("#quiz-result-muse").inner_text().strip()
+            canonical_era = extract_canonical_era(result_era_text)
+            muse_en, muse_tc = extract_canonical_muse(result_muse_text)
+
+            muse_img = result_card.locator("img").first
+            expect(muse_img).to_be_visible()
+            page.wait_for_function(
+                "() => { const img = document.querySelector('#quiz-result-card img'); return Boolean(img && img.complete); }",
+                timeout=10000,
+            )
+            muse_nat_width = muse_img.evaluate("el => el.naturalWidth")
+            assert muse_nat_width > 0, "Quiz result muse image has naturalWidth == 0"
+            expect(page.locator("#quiz-result-bars .quiz-bar-row")).to_have_count(3)
+            log_pass(
+                f"Soul Quiz completes with era={canonical_era}, muse={muse_en}, and 3 breakdown bars"
+            )
+
+            # Reload persistence
+            page.reload(wait_until="load")
+            quiz_panel = page.locator('[data-sanctuary-panel="quiz"]')
+            if "is-active" not in (quiz_panel.get_attribute("class") or ""):
+                page.locator("#tab-quiz").click()
+            expect(page.locator("#quiz-result-card")).to_be_visible()
+            log_pass("Soul Quiz result restores cleanly after page reload")
+
+            # Apply to DIVE Pass Studio
+            page.locator("#quiz-apply-pass-btn").click()
+            expect(page.locator("#tab-pass")).to_have_attribute("aria-selected", "true")
+            expect(page.locator('[data-sanctuary-panel="pass"]')).to_have_class(
+                re.compile(r"\bis-active\b")
+            )
+            bias_preview = page.locator("#pass-bias-preview").inner_text().strip()
+            era_preview = page.locator("#pass-era-preview").inner_text().strip()
+            assert (
+                muse_en in bias_preview.upper() or muse_tc in bias_preview
+            ), f"Expected {muse_en}/{muse_tc} in #pass-bias-preview, got {bias_preview!r}"
+            assert (
+                canonical_era.lower() in era_preview.lower()
+            ), f"Expected {canonical_era} in #pass-era-preview, got {era_preview!r}"
+            log_pass("Quiz #quiz-apply-pass-btn updates DIVE Pass bias and era previews")
+
+            # Visit Salon from Quiz (first pick a different era in Salon so transition is proven)
+            page.locator("#salon").scroll_into_view_if_needed()
+            different_era_btn = page.locator(
+                f'#era-index .era-row:not(:has-text("{canonical_era}"))'
+            ).first
+            different_era_btn.click()
+            expect(page.locator("#sleeve-title")).not_to_contain_text(canonical_era)
+
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-quiz").click()
+            page.locator("#quiz-visit-salon-btn").click()
+            expect(page.locator("#sleeve-title")).to_contain_text(canonical_era)
+            log_pass(f"Quiz #quiz-visit-salon-btn selects era {canonical_era} in Salon")
+
+            # Download PNG certificate
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            if "is-active" not in (quiz_panel.get_attribute("class") or ""):
+                page.locator("#tab-quiz").click()
+            page.locator("#quiz-download-card-btn").scroll_into_view_if_needed()
+            with page.expect_download() as download_info:
+                page.locator("#quiz-download-card-btn").click()
+            download = download_info.value
+            assert download.suggested_filename.lower().endswith(
+                ".png"
+            ), f"Expected .png download, got {download.suggested_filename!r}"
+            log_pass(f"Quiz #quiz-download-card-btn downloads {download.suggested_filename}")
+
+            # Retake resets back to Question 01 / 06
+            page.locator("#quiz-retake-btn").click()
+            expect(page.locator("#quiz-result-card")).not_to_be_visible()
+            expect(page.locator("#quiz-progress-label")).to_contain_text("01 / 06")
+            log_pass("Quiz #quiz-retake-btn resets back to 01 / 06")
+
+            # ------------------------------------------------------------------
+            # D. Responsive Check (1440x900 Desktop & 390x844 Mobile)
+            # ------------------------------------------------------------------
+            # Complete quiz again so Quiz result card is visible for responsive verification
+            for step in range(6):
+                page.locator("#quiz-options-list .quiz-option").nth(step % 4).click()
+            expect(page.locator("#quiz-result-card")).to_be_visible()
+
+            # Desktop 1440x900
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.wait_for_timeout(150)
+            page.locator("#stage-gallery").scroll_into_view_if_needed()
+            expect(page.locator("#stage-gallery")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Desktop 1440x900 (Stage Gallery)")
+            page.locator("#quiz-result-card").scroll_into_view_if_needed()
+            expect(page.locator("#quiz-result-card")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Desktop 1440x900 (Quiz Result)")
+            log_pass("Responsive check passed on desktop (1440x900)")
+
+            # Mobile 390x844
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(150)
+            page.locator("#stage-gallery").scroll_into_view_if_needed()
+            expect(page.locator("#stage-gallery")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Mobile 390x844 (Stage Gallery)")
+            page.locator("#quiz-result-card").scroll_into_view_if_needed()
+            expect(page.locator("#quiz-result-card")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Mobile 390x844 (Quiz Result)")
+            log_pass("Responsive check passed on mobile (390x844)")
+
+            browser.close()
+
+        assert not page_errors, f"Uncaught page errors: {page_errors}"
+        assert not console_errors, f"Console errors: {console_errors}"
+        assert not failed_requests, f"Failed requests: {failed_requests}"
+        assert not bad_local_responses, f"Non-200 local responses: {bad_local_responses}"
+        log_pass("Zero pageerrors, zero console errors, and all local responses HTTP 200")
+        return 0
+
+    except Exception as exc:
+        print(f"[FAIL] {exc}", file=sys.stderr)
+        if page_errors:
+            print(f"Page errors: {page_errors}", file=sys.stderr)
+        if console_errors:
+            print(f"Console errors: {console_errors}", file=sys.stderr)
+        if failed_requests:
+            print(f"Failed requests: {failed_requests}", file=sys.stderr)
+        if bad_local_responses:
+            print(f"Bad local responses: {bad_local_responses}", file=sys.stderr)
+        return 1
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

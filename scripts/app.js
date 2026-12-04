@@ -253,6 +253,17 @@
         setTimeout(() => drawOracleCard(true), 420);
       });
     });
+
+    // Hero TOC Soul Quiz Link
+    const heroTocQuizLink = document.getElementById("hero-toc-quiz-link");
+    if (heroTocQuizLink) {
+      heroTocQuizLink.addEventListener("click", (e) => {
+        e.preventDefault();
+        switchSanctuaryTab("quiz");
+        const sec = document.getElementById("sanctuary");
+        if (sec) sec.scrollIntoView({ behavior: "smooth" });
+      });
+    }
   }
 
   /* --------------------------------------------------------------------------
@@ -1199,26 +1210,50 @@
      Scroll Reveal Observer
      -------------------------------------------------------------------------- */
 
-  function initScrollReveal() {
-    const items = Array.from(document.querySelectorAll(".reveal"));
-    if (!("IntersectionObserver" in window)) {
+  let revealObserver = null;
+
+  function getRevealObserver() {
+    if (!("IntersectionObserver" in window)) return null;
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
+              entry.target.classList.add("is-visible");
+              revealObserver.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.04, rootMargin: "0px 0px -10px 0px" }
+      );
+    }
+    return revealObserver;
+  }
+
+  function observeRevealElements(root = document) {
+    const scope = root && typeof root.querySelectorAll === "function" ? root : document;
+    const items = Array.from(scope.querySelectorAll(".reveal:not(.is-visible)"));
+    if (
+      typeof Element !== "undefined" &&
+      scope instanceof Element &&
+      scope.classList.contains("reveal") &&
+      !scope.classList.contains("is-visible")
+    ) {
+      items.unshift(scope);
+    }
+    if (!items.length) return;
+
+    const observer = getRevealObserver();
+    if (!observer) {
       items.forEach((el) => el.classList.add("is-visible"));
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting || entry.boundingClientRect.top < window.innerHeight) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.04, rootMargin: "0px 0px -10px 0px" }
-    );
-
     items.forEach((el) => observer.observe(el));
+  }
+
+  function initScrollReveal() {
+    observeRevealElements(document);
 
     // Also ensure mobile menu closes cleanly on resize to desktop
     window.addEventListener("resize", () => {
@@ -1693,6 +1728,73 @@
   }
 
   /* --------------------------------------------------------------------------
+     Public Integration API (for Stage Gallery & Soul Quiz Modules)
+     -------------------------------------------------------------------------- */
+
+  function selectEraById(eraId, shouldScroll = false) {
+    const era = DATA.discography.find((a) => a.id === eraId);
+    if (!era) return;
+
+    if (state.activeEraFilter !== "all" && era.category !== state.activeEraFilter) {
+      state.activeEraFilter = "all";
+      document.querySelectorAll(".salon-tab").forEach((tab) => {
+        const active = tab.getAttribute("data-era-filter") === "all";
+        tab.classList.toggle("is-active", active);
+        tab.setAttribute("aria-selected", String(active));
+      });
+    }
+
+    state.selectedEraId = era.id;
+    renderEraIndex();
+    renderTurntable(era);
+    if (state.salonAudioOn) {
+      playEraChord(era.chord);
+    }
+
+    if (shouldScroll) {
+      const salonSec = document.getElementById("salon");
+      if (salonSec) salonSec.scrollIntoView({ behavior: "smooth" });
+    }
+  }
+
+  function applyQuizResultToPass(payload) {
+    const { memberId, eraId, theme } = payload || {};
+    const member = DATA.members.find((m) => m.id === memberId);
+    const era = DATA.discography.find((a) => a.id === eraId);
+    const validThemes = ["ivory", "obsidian", "rose"];
+
+    if (member) {
+      state.passConfig.bias = `${member.nameEn} · ${member.nameTc}`;
+    }
+    if (era) {
+      state.passConfig.era = `${era.title} (${era.year})`;
+    }
+    if (theme && validThemes.includes(theme)) {
+      state.passConfig.theme = theme;
+    }
+
+    saveStorage(STORAGE_KEYS.pass, state.passConfig);
+
+    const biasSelect = document.getElementById("pass-bias-input");
+    const eraSelect = document.getElementById("pass-era-input");
+    const themeSelect = document.getElementById("pass-theme-input");
+    if (biasSelect) biasSelect.value = state.passConfig.bias;
+    if (eraSelect) eraSelect.value = state.passConfig.era;
+    if (themeSelect) themeSelect.value = state.passConfig.theme;
+
+    renderDivePassPreview();
+    switchSanctuaryTab("pass");
+    const parts = [];
+    if (member) parts.push(member.nameTc);
+    if (era) parts.push(era.title);
+    showToast(
+      parts.length
+        ? `已將靈魂測驗結果（${parts.join(" · ")}）套用至 DIVE 會員卡`
+        : "已將靈魂測驗結果套用至 DIVE 會員卡"
+    );
+  }
+
+  /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
 
@@ -1710,6 +1812,16 @@
     initAtelierRadio();
     initScrollReveal();
   }
+
+  window.ATELIER_API = {
+    showToast,
+    escapeHtml,
+    playSoundtrackById,
+    switchSanctuaryTab,
+    selectEraById,
+    applyQuizResultToPass,
+    observeRevealElements
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);

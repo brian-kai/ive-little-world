@@ -1,0 +1,256 @@
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, "..");
+
+const errors = [];
+
+function addError(message) {
+  errors.push(message);
+}
+
+function stripHtmlComments(html) {
+  return html.replace(/<!--[\s\S]*?-->/g, "");
+}
+
+function stripCssCommentsAndStrings(css) {
+  let out = "";
+  let i = 0;
+  const len = css.length;
+  while (i < len) {
+    const ch = css[i];
+    const next = css[i + 1];
+
+    // Block comment
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < len && !(css[i] === "*" && css[i + 1] === "/")) {
+        i += 1;
+      }
+      i += 2;
+      continue;
+    }
+
+    // Quoted string
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      i += 1;
+      while (i < len) {
+        if (css[i] === "\\") {
+          i += 2;
+          continue;
+        }
+        if (css[i] === quote) {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      continue;
+    }
+
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+// 1. Check JS/MJS syntax via `node --check`
+const scriptsDir = path.join(ROOT, "scripts");
+const scriptFiles = fs
+  .readdirSync(scriptsDir)
+  .filter((name) => name.endsWith(".js") || name.endsWith(".mjs"))
+  .sort();
+
+if (scriptFiles.length === 0) {
+  addError("No script files found in scripts/");
+} else {
+  for (const file of scriptFiles) {
+    const fullPath = path.join(scriptsDir, file);
+    try {
+      execFileSync(process.execPath, ["--check", fullPath], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+    } catch (err) {
+      addError(`Syntax check failed for scripts/${file}: ${err.stderr || err.message}`);
+    }
+  }
+}
+
+// 2 & 3. Check index.html local assets and duplicate IDs
+const indexHtmlPath = path.join(ROOT, "index.html");
+const rawHtml = fs.readFileSync(indexHtmlPath, "utf8");
+const cleanHtml = stripHtmlComments(rawHtml);
+
+const refRegex = /\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+const checkedRefs = new Set();
+let refMatch;
+while ((refMatch = refRegex.exec(cleanHtml)) !== null) {
+  const value = (refMatch[1] ?? refMatch[2] ?? "").trim();
+  if (
+    !value ||
+    value.startsWith("http://") ||
+    value.startsWith("https://") ||
+    value.startsWith("//") ||
+    value.startsWith("#") ||
+    value.startsWith("data:") ||
+    value.startsWith("mailto:") ||
+    value.startsWith("tel:") ||
+    value.startsWith("javascript:")
+  ) {
+    continue;
+  }
+  const cleanRel = value.split(/[?#]/)[0];
+  if (!cleanRel) continue;
+  const resolved = path.resolve(ROOT, decodeURIComponent(cleanRel));
+  checkedRefs.add(cleanRel);
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    addError(`Missing local asset referenced in index.html: "${value}" -> ${resolved}`);
+  }
+}
+
+const tagRegex = /<([a-zA-Z][\w:-]*)\b([^>]*)>/g;
+const idCounts = new Map();
+let tagMatch;
+while ((tagMatch = tagRegex.exec(cleanHtml)) !== null) {
+  const attrs = tagMatch[2];
+  const idAttrRegex = /(?:^|\s)id\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+  let idMatch;
+  while ((idMatch = idAttrRegex.exec(attrs)) !== null) {
+    const idVal = idMatch[1] ?? idMatch[2];
+    idCounts.set(idVal, (idCounts.get(idVal) || 0) + 1);
+  }
+}
+
+for (const [idVal, count] of idCounts.entries()) {
+  if (count > 1) {
+    addError(`Duplicate id="${idVal}" found ${count} times in index.html`);
+  }
+}
+
+// 4. Check balanced braces in styles/*.css
+const stylesDir = path.join(ROOT, "styles");
+const cssFiles = fs
+  .readdirSync(stylesDir)
+  .filter((name) => name.endsWith(".css"))
+  .sort();
+
+if (cssFiles.length === 0) {
+  addError("No CSS files found in styles/");
+} else {
+  for (const file of cssFiles) {
+    const cssPath = path.join(stylesDir, file);
+    const cssText = fs.readFileSync(cssPath, "utf8");
+    const stripped = stripCssCommentsAndStrings(cssText);
+    let depth = 0;
+    let unbalanced = false;
+    for (let i = 0; i < stripped.length; i += 1) {
+      if (stripped[i] === "{") depth += 1;
+      else if (stripped[i] === "}") {
+        depth -= 1;
+        if (depth < 0) {
+          unbalanced = true;
+          break;
+        }
+      }
+    }
+    if (unbalanced || depth !== 0) {
+      addError(`Unbalanced braces in styles/${file} (final depth=${depth})`);
+    }
+  }
+}
+
+// 5. Evaluate data scripts in vm and cross-validate references
+const sandbox = { window: {} };
+const context = vm.createContext(sandbox);
+const dataFiles = ["scripts/data.js", "scripts/stage-data.js", "scripts/quiz-data.js"];
+
+for (const relFile of dataFiles) {
+  const fullPath = path.join(ROOT, relFile);
+  if (!fs.existsSync(fullPath)) {
+    addError(`Missing required data file: ${relFile}`);
+    continue;
+  }
+  try {
+    const code = fs.readFileSync(fullPath, "utf8");
+    vm.runInContext(code, context, { filename: relFile });
+  } catch (err) {
+    addError(`Failed to evaluate ${relFile} in vm: ${err.message}`);
+  }
+}
+
+const atelierData = context.window.ATELIER_DATA;
+const stageData = context.window.ATELIER_STAGE_DATA;
+const quizData = context.window.ATELIER_QUIZ_DATA;
+
+if (!atelierData || typeof atelierData !== "object") {
+  addError("window.ATELIER_DATA was not populated by scripts/data.js");
+} else {
+  const memberIds = new Set((atelierData.members || []).map((m) => m.id));
+  const eraIds = new Set((atelierData.discography || []).map((e) => e.id));
+  const trackIds = new Set((atelierData.soundtrack || []).map((t) => t.id));
+
+  for (const member of atelierData.members || []) {
+    if (!member.photo) {
+      addError(`Member "${member.id}" is missing photo path`);
+      continue;
+    }
+    const photoPath = path.resolve(ROOT, member.photo);
+    if (!fs.existsSync(photoPath) || !fs.statSync(photoPath).isFile()) {
+      addError(`Member "${member.id}" photo missing on disk: ${member.photo}`);
+    }
+  }
+
+  if (!stageData || !Array.isArray(stageData.stages) || stageData.stages.length === 0) {
+    addError("window.ATELIER_STAGE_DATA.stages is missing or empty");
+  } else {
+    for (const stage of stageData.stages) {
+      if (!eraIds.has(stage.eraId)) {
+        addError(`Stage "${stage.id}" references unknown eraId "${stage.eraId}"`);
+      }
+      if (!trackIds.has(stage.trackId)) {
+        addError(`Stage "${stage.id}" references unknown trackId "${stage.trackId}"`);
+      }
+    }
+  }
+
+  if (!quizData || !quizData.results) {
+    addError("window.ATELIER_QUIZ_DATA.results is missing");
+  } else {
+    const resultsList = Array.isArray(quizData.results)
+      ? quizData.results
+      : Object.values(quizData.results);
+    if (resultsList.length === 0) {
+      addError("window.ATELIER_QUIZ_DATA.results is empty");
+    }
+    for (const result of resultsList) {
+      if (!eraIds.has(result.eraId)) {
+        addError(`Quiz result "${result.eraId}" references unknown eraId`);
+      }
+      if (!trackIds.has(result.trackId)) {
+        addError(`Quiz result "${result.eraId}" references unknown trackId "${result.trackId}"`);
+      }
+      if (!memberIds.has(result.defaultMuseId)) {
+        addError(`Quiz result "${result.eraId}" references unknown defaultMuseId "${result.defaultMuseId}"`);
+      }
+    }
+  }
+}
+
+if (errors.length > 0) {
+  console.error(`Build verification FAILED (${errors.length} error${errors.length === 1 ? "" : "s"}):`);
+  for (const err of errors) {
+    console.error(`  - ${err}`);
+  }
+  process.exit(1);
+}
+
+console.log(
+  `Build verification PASSED: ${scriptFiles.length} scripts, ${checkedRefs.size} HTML asset refs, ${idCounts.size} unique HTML IDs, ${cssFiles.length} CSS files, and all data cross-references verified.`
+);
