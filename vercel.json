@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "echo 'ATELIER IVE static build ready'",
+  "outputDirectory": ".",
+  "cleanUrls": true
+}
