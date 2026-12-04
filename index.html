@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATELIER IVE — 優雅雜誌風 IVE 五週年典藏小天地</title>
+  <meta
+    name="description"
+    content="ATELIER IVE 是獻給 DIVE 的優雅雜誌風 IVE 小天地：收錄六位繆思人物誌、2021–2026 全音樂編年黑膠沙龍、五週年時間軸、Lucky Vicky 靈感抽籤與專屬 DIVE 會員卡生成器。"
+  />
+  <meta property="og:title" content="ATELIER IVE — 優雅雜誌風 IVE 五週年典藏小天地" />
+  <meta
+    property="og:description"
+    content="從 ELEVEN 到 REVIVE+ 與 Looks Can Kill，以法式紙本雜誌美學典藏 IVE 與 DIVE 的五年星光。"
+  />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#FAF7F2" />
+
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Noto+Sans+TC:wght@300;400;500;600&family=Noto+Serif+TC:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <a href="#main-content" class="sr-only">跳至主要內容</a>
+
+  <!-- Top Editorial Folio Strip -->
+  <div class="folio-bar">
+    <div class="container folio-bar__inner">
+      <span>ISSUE NO. 05 — 5TH ANNIVERSARY COLLECTOR'S EDITION</span>
+      <span>EST. 2021.12.01 · SEOUL / PARIS EDITORIAL ARCHIVE</span>
+      <span class="folio-bar__counter" id="debut-day-counter">D+1830 WITH DIVE</span>
+    </div>
+  </div>
+
+  <!-- Sticky Magazine Masthead -->
+  <header class="masthead" id="masthead">
+    <div class="container masthead__inner">
+      <a href="#cover" class="masthead__brand" aria-label="ATELIER IVE 回到封面">
+        ATELIER <em>IVE</em>
+      </a>
+
+      <nav class="masthead__nav" aria-label="主導覽選單">
+        <a href="#cover" class="masthead__link is-active">封面特集</a>
+        <a href="#muses" class="masthead__link">六位繆思</a>
+        <a href="#salon" class="masthead__link">音樂沙龍</a>
+        <a href="#chronicle" class="masthead__link">五年編年</a>
+        <a href="#sanctuary" class="masthead__link">DIVE 手札</a>
+      </nav>
+
+      <div class="masthead__actions">
+        <button type="button" class="btn-editorial-sm" id="masthead-oracle-btn">
+          ✦ 今日靈感籤
+        </button>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobile-menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="展開導覽選單"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+    <div class="masthead__progress" id="reading-progress" aria-hidden="true"></div>
+
+    <!-- Mobile Navigation Drawer -->
+    <nav class="mobile-nav" id="mobile-nav" aria-label="行動版選單">
+      <ul class="mobile-nav__list">
+        <li><a href="#cover" class="mobile-nav__link"><span>封面特集</span><span>Cover Story</span></a></li>
+        <li><a href="#muses" class="mobile-nav__link"><span>六位繆思</span><span>Les Six Muses</span></a></li>
+        <li><a href="#salon" class="mobile-nav__link"><span>音樂沙龍</span><span>Salon de Vinyle</span></a></li>
+        <li><a href="#chronicle" class="mobile-nav__link"><span>五年編年</span><span>Chronique</span></a></li>
+        <li><a href="#sanctuary" class="mobile-nav__link"><span>DIVE 手札</span><span>Le Sanctuaire</span></a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         COVER STORY — HERO SPREAD
+         ==================================================================== -->
+    <section class="hero" id="cover" aria-labelledby="hero-headline">
+      <div class="container hero__grid">
+        <div class="hero__editorial">
+          <div class="hero__eyebrow">
+            <span class="hero__eyebrow-line" aria-hidden="true"></span>
+            <span class="kicker">VOL. 05 · WINTER 2026 — FIVE YEARS OF GRACE</span>
+          </div>
+
+          <h1 class="hero__title" id="hero-headline">
+            ATELIER
+            <span class="hero__title-accent">IVE · 小天地</span>
+          </h1>
+
+          <p class="hero__subtitle">
+            優雅而生，自我為光——獻給 DIVE 的五週年典藏紙本美學特刊。
+          </p>
+
+          <p class="hero__lead">
+            「I HAVE」不僅是一句宣告，更是一場跨越五個冬天的優雅敘事。從 2021 年初冬《ELEVEN》的驚豔綻放、以《LOVE DIVE》與《I've IVE》定義當代自愛美學，直到 2026 年《REVIVE+》六人獨唱與《Looks Can Kill》的全球里程碑——推開這扇工坊之門，收藏屬於 IVE 與 DIVE 的靜謐星光。
+          </p>
+
+          <div class="hero__cta">
+            <a href="#muses" class="btn-primary" id="hero-muses-cta">
+              翻閱六位繆思 <span aria-hidden="true">→</span>
+            </a>
+            <button type="button" class="btn-outline" id="hero-oracle-btn">
+              抽取今日 Lucky Vicky 籤
+            </button>
+          </div>
+
+          <div class="hero__toc" aria-label="本期目錄">
+            <a href="#muses" class="hero__toc-item">
+              <span class="hero__toc-num">01.</span>
+              <span>Les Six Muses — 六位成員人物誌與 MINIVE</span>
+            </a>
+            <a href="#salon" class="hero__toc-item">
+              <span class="hero__toc-num">02.</span>
+              <span>Salon de Vinyle — 2021–2026 黑膠音樂沙龍</span>
+            </a>
+            <a href="#chronicle" class="hero__toc-item">
+              <span class="hero__toc-num">03.</span>
+              <span>Chronique — 五週年璀璨大事紀</span>
+            </a>
+            <a href="#sanctuary" class="hero__toc-item">
+              <span class="hero__toc-num">04.</span>
+              <span>Le Sanctuaire — 抽籤、DIVE 收藏卡與手寫短箋</span>
+            </a>
+          </div>
+        </div>
+
+        <figure class="hero__plate">
+          <div class="hero__frame">
+            <div class="hero__img-wrap">
+              <img
+                src="./assets/images/atelier-cover.jpg"
+                alt="ATELIER IVE 封面靜物攝影：沐浴晨光的洞石桌面、象牙白絲綢、白海芋與淡粉庭園玫瑰、復古鎏金手鏡與金色邱比特之箭"
+                width="896"
+                height="1200"
+                fetchpriority="high"
+              />
+            </div>
+            <figcaption class="hero__plate-meta">
+              <span>FIG. 01 — L'ATELIER D'AMOUR</span>
+              <em>Mirror, Arrow &amp; White Roses</em>
+            </figcaption>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         PREFACE — EDITORIAL ESSAY SPREAD
+         ==================================================================== -->
+    <section class="preface" aria-labelledby="preface-title">
+      <div class="container preface__grid">
+        <figure class="preface__visual reveal">
+          <div class="preface__img-box">
+            <img
+              src="./assets/images/atelier-preface.jpg"
+              alt="晨光灑落於洞石高台上的琥珀玻璃花瓶、潔白小蒼蘭、米白羊絨織品與燙金筆記本"
+              width="896"
+              height="1200"
+              loading="lazy"
+            />
+          </div>
+          <figcaption class="preface__caption">
+            <span>FIG. 02 — MORNING LIGHT IN SEOUL</span>
+            <span>NO. 05 / EDITORIAL NOTE</span>
+          </figcaption>
+        </figure>
+
+        <div class="preface__content reveal">
+          <div class="kicker">EDITOR'S LETTER · 總編序言</div>
+          <h2 class="preface__heading" id="preface-title">
+            從「愛自己」出發，最終擁抱整個世界的共鳴
+          </h2>
+          <blockquote class="preface__quote">
+            “Dive into IVE — To love oneself fiercely, and to let that radiance embrace every kindred soul.”
+          </blockquote>
+          <p class="preface__essay preface__essay--dropcap">
+            如果為這五年的 K-pop 挑選一種最令人難忘的氣質，那定是 IVE 所締造的「當代優雅」。不同於張揚喧囂的宣言，安俞真、金秋天、直井怜、張員瑛、Liz 與李賢瑞像六面細膩切工的水晶，各自閃耀著鮮明色澤，卻又在同一個和弦裡無比和諧。
+          </p>
+          <p class="preface__essay">
+            她們先以《LOVE DIVE》與《I've IVE》教會世代如何自信地凝視鏡中的自己，再透過《IVE EMPATHY》、《IVE SECRET》到五週年之際的《REVIVE+》與《Looks Can Kill》，將這份篤定溫柔地遞交給每一位 DIVE。願這座「ATELIER IVE 小天地」，成為你隨時能停下腳步、重溫心動旋律的私密沙龍。
+          </p>
+
+          <div class="preface__stats">
+            <div>
+              <div class="stat-item__value" id="stat-days-count">D+1830</div>
+              <div class="stat-item__label">與 DIVE 同行天數</div>
+            </div>
+            <div>
+              <div class="stat-item__value">09</div>
+              <div class="stat-item__label">連續百萬銷量專輯</div>
+            </div>
+            <div>
+              <div class="stat-item__value">06</div>
+              <div class="stat-item__label">獨一無二的繆思星光</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION I — LES SIX MUSES (Editorial Member Plates)
+         ==================================================================== -->
+    <section class="muses" id="muses" aria-labelledby="muses-heading">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <div class="kicker">CHAPTER I · PORTRAIT FOLIO</div>
+            <h2 class="section-header__title" id="muses-heading">
+              LES SIX MUSES <span>六位繆思人物誌</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            以法式高訂香氛雕版畫為靈感，為六位成員繪製專屬象徵印記。點擊任一畫版即可翻開人物檔案、查看生日倒數與二專個人曲，並收藏你的本命 Bias。
+          </p>
+        </div>
+
+        <div class="muses__toolbar reveal">
+          <div class="muses__filters" id="muses-filters" role="tablist" aria-label="成員篩選"></div>
+          <div class="bias-indicator" aria-live="polite">
+            <span class="bias-indicator__dot" id="bias-indicator-dot" aria-hidden="true"></span>
+            <span id="bias-indicator-text">我的本命 Bias：張員瑛 (JANG WONYOUNG)</span>
+          </div>
+        </div>
+
+        <div class="muses__grid" id="muses-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION II — SALON DE VINYLE (Dark Contrast Listening Room)
+         ==================================================================== -->
+    <section class="salon" id="salon" aria-labelledby="salon-heading">
+      <div class="container">
+        <div class="section-header section-header--dark reveal">
+          <div>
+            <div class="kicker">CHAPTER II · DISCOGRAPHY LISTENING SALON</div>
+            <h2 class="section-header__title" id="salon-heading">
+              SALON DE VINYLE <span>典藏音樂沙龍</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            完整收錄 2021 年出道作《ELEVEN》至 2026 年《REVIVE+》與《Looks Can Kill》共十個經典韓國時代。點選任一張唱片，品讀專輯內頁導聆與完整曲目。
+          </p>
+        </div>
+
+        <div class="salon__filters reveal">
+          <div class="salon__tabs" role="tablist" aria-label="專輯類型篩選">
+            <button type="button" class="salon-tab is-active" data-era-filter="all" role="tab" aria-selected="true">
+              ALL · 全部十時代
+            </button>
+            <button type="button" class="salon-tab" data-era-filter="studio" role="tab" aria-selected="false">
+              STUDIO · 正規專輯
+            </button>
+            <button type="button" class="salon-tab" data-era-filter="ep" role="tab" aria-selected="false">
+              EP · 迷你專輯
+            </button>
+            <button type="button" class="salon-tab" data-era-filter="single" role="tab" aria-selected="false">
+              SINGLE · 單曲專輯
+            </button>
+          </div>
+
+          <button
+            type="button"
+            class="salon-audio-btn"
+            id="salon-audio-btn"
+            aria-pressed="false"
+          >
+            <span aria-hidden="true">♪</span> 開啟沙龍氛圍和弦
+          </button>
+        </div>
+
+        <div class="salon__layout">
+          <!-- Interactive Vinyl Turntable & Liner Notes -->
+          <div class="turntable-card reveal">
+            <div class="turntable-stage">
+              <div class="vinyl-sleeve" id="vinyl-sleeve">
+                <span class="vinyl-sleeve__top" id="sleeve-type">5th EP</span>
+                <div class="vinyl-sleeve__title" id="sleeve-title">Looks Can Kill</div>
+                <span class="vinyl-sleeve__year" id="sleeve-year">2026.10.26</span>
+              </div>
+              <div class="vinyl-disc is-spinning" id="vinyl-disc" aria-hidden="true">
+                <div class="vinyl-disc__label"></div>
+              </div>
+            </div>
+            <div class="liner-notes" id="liner-notes" aria-live="polite"></div>
+          </div>
+
+          <!-- Discography Ledger -->
+          <div class="era-index reveal" id="era-index" aria-label="IVE 歷代專輯目錄"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION III — CHRONIQUE DE CINQ ANS (2021–2026)
+         ==================================================================== -->
+    <section class="chronicle" id="chronicle" aria-labelledby="chronicle-heading">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <div class="kicker">CHAPTER III · FIVE-YEAR ARCHIVE</div>
+            <h2 class="section-header__title" id="chronicle-heading">
+              CHRONIQUE <span>五年璀璨編年史</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            2021 至 2026，從初冬的七日一位神話、東京巨蛋燈海，到二專六人獨唱與五週年慶典，每一頁皆是值得典藏的閃耀座標。
+          </p>
+        </div>
+
+        <div class="chronicle__list" id="chronicle-list"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION IV — LE SANCTUAIRE DIVE (Interactive Fan Sanctuary)
+         ==================================================================== -->
+    <section class="sanctuary" id="sanctuary" aria-labelledby="sanctuary-heading">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <div class="kicker">CHAPTER IV · INTERACTIVE FAN SANCTUARY</div>
+            <h2 class="section-header__title" id="sanctuary-heading">
+              LE SANCTUAIRE <span>DIVE 專屬互動手札</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            在這裡抽取屬於今天的 Lucky Vicky 靈感語錄、訂製並下載高解析 DIVE 燙金收藏卡，或寫下一封寄給 IVE 的五週年短箋。
+          </p>
+        </div>
+
+        <div class="sanctuary__nav reveal" role="tablist" aria-label="DIVE 互動功能選單">
+          <button
+            type="button"
+            class="sanctuary-tab is-active"
+            data-sanctuary-tab="oracle"
+            role="tab"
+            aria-selected="true"
+            id="tab-oracle"
+          >
+            <span>01.</span> 今日 Lucky Vicky 靈感籤
+          </button>
+          <button
+            type="button"
+            class="sanctuary-tab"
+            data-sanctuary-tab="pass"
+            role="tab"
+            aria-selected="false"
+            id="tab-pass"
+          >
+            <span>02.</span> DIVE 典藏會員卡工坊
+          </button>
+          <button
+            type="button"
+            class="sanctuary-tab"
+            data-sanctuary-tab="letters"
+            role="tab"
+            aria-selected="false"
+            id="tab-letters"
+          >
+            <span>03.</span> 給 IVE 的五週年短箋牆
+          </button>
+        </div>
+
+        <!-- Panel 01: Lucky Vicky & Lyric Oracle -->
+        <div
+          class="sanctuary-panel is-active"
+          data-sanctuary-panel="oracle"
+          role="tabpanel"
+          aria-labelledby="tab-oracle"
+        >
+          <div class="oracle-grid">
+            <div class="oracle-intro">
+              <div class="kicker">L'ORACLE DIVE · DAILY INSPIRATION</div>
+              <h3 class="oracle-intro__title">輕觸信箋，抽取今日的優雅正向能量</h3>
+              <p class="oracle-intro__desc">
+                無論今天正經歷忙碌午後、還是期待一點溫柔驚喜，翻開這張燙金卡片，收下源自 IVE 歌詞與「Lucky Vicky 員瑛式思考」的專屬提醒，並為今日挑選一首剛好的背景旋律。
+              </p>
+              <div class="hero__cta" style="margin-top: 1.5rem;">
+                <button type="button" class="btn-primary" id="oracle-draw-btn">
+                  ✦ 抽取今日靈感籤
+                </button>
+                <button type="button" class="btn-outline" id="oracle-reset-btn">
+                  蓋上卡片
+                </button>
+              </div>
+            </div>
+
+            <div class="oracle-stage">
+              <div
+                class="oracle-card"
+                id="oracle-card"
+                role="button"
+                tabindex="0"
+                aria-label="點擊翻開今日 IVE 靈感語錄卡"
+              >
+                <div class="oracle-card__face oracle-card__front">
+                  <div class="kicker" style="color: var(--gold-light);">ATELIER IVE · EDITION V</div>
+                  <div class="oracle-card__seal" aria-hidden="true">I·V</div>
+                  <div>
+                    <h4 class="oracle-card__front-title">L'ORACLE DIVE</h4>
+                    <div class="oracle-card__front-hint">CLICK TO REVEAL · 輕觸翻牌</div>
+                  </div>
+                </div>
+
+                <div class="oracle-card__face oracle-card__back">
+                  <div class="kicker" id="oracle-tag">LUCKY VICKY · 員瑛式思考</div>
+                  <div>
+                    <p class="oracle-card__quote" id="oracle-quote">
+                      「今天雖然有一點小插曲，但正是因為繞了這一段路，才剛好遇見最美的夕陽——這不就是完全 Lucky Vicky 嗎？」
+                    </p>
+                    <p class="oracle-card__en" id="oracle-en">
+                      Every tiny detour is quietly arranging a brighter view just for you.
+                    </p>
+                  </div>
+                  <div class="oracle-card__foot">
+                    <span>今日推薦配樂</span>
+                    <span class="oracle-card__song" id="oracle-song">♪ ATTITUDE — IVE EMPATHY (2025)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 02: Bespoke DIVE Pass Studio -->
+        <div
+          class="sanctuary-panel"
+          data-sanctuary-panel="pass"
+          role="tabpanel"
+          aria-labelledby="tab-pass"
+        >
+          <div class="pass-studio">
+            <form class="pass-form" id="pass-form" onsubmit="return false;">
+              <div>
+                <div class="kicker">CARTE D'ATELIER · 訂製沙龍通行證</div>
+                <h3 class="letters-composer__title" style="margin-top:0.35rem;">打造你的專屬 DIVE 收藏卡</h3>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="pass-name-input">DIVE 署名 Name</label>
+                <input
+                  type="text"
+                  id="pass-name-input"
+                  class="field__input"
+                  maxlength="26"
+                  placeholder="例如：DIVE · BRIAN"
+                />
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="pass-bias-input">本命成員 Bias</label>
+                <select id="pass-bias-input" class="field__select"></select>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="pass-era-input">最愛專輯時代 Favorite Era</label>
+                <select id="pass-era-input" class="field__select"></select>
+              </div>
+
+              <div class="field__row">
+                <div class="field">
+                  <label class="field__label" for="pass-year-input">入坑年份 Since</label>
+                  <select id="pass-year-input" class="field__select">
+                    <option value="2021">2021 · ELEVEN</option>
+                    <option value="2022">2022 · LOVE DIVE</option>
+                    <option value="2023">2023 · I've IVE</option>
+                    <option value="2024">2024 · IVE SWITCH</option>
+                    <option value="2025">2025 · IVE EMPATHY</option>
+                    <option value="2026">2026 · REVIVE+</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label class="field__label" for="pass-theme-input">紙質風格 Paper Finish</label>
+                  <select id="pass-theme-input" class="field__select">
+                    <option value="ivory">象牙亞麻 Ivory Linen</option>
+                    <option value="obsidian">絲絨黑曜 Obsidian Noir</option>
+                    <option value="rose">玫瑰絲絨 Velvet Rose</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="button" class="btn-primary" id="pass-download-btn">
+                ↓ 下載高解析 PNG 收藏卡
+              </button>
+            </form>
+
+            <div class="pass-preview-wrap">
+              <div class="dive-pass dive-pass--ivory" id="dive-pass-preview">
+                <div class="dive-pass__top">
+                  <div class="dive-pass__brand">ATELIER IVE</div>
+                  <div class="dive-pass__edition">
+                    5TH ANNIVERSARY<br />DIVE SALON PASS
+                  </div>
+                </div>
+
+                <div class="dive-pass__mid">
+                  <div class="dive-pass__holder-label">MEMBER IN RESIDENCE</div>
+                  <div class="dive-pass__holder" id="pass-holder-preview">DIVE · BRIAN</div>
+                </div>
+
+                <div class="dive-pass__bottom">
+                  <div>
+                    <div id="pass-bias-preview">BIAS · OT6 · ALL MUSES</div>
+                    <div id="pass-era-preview" style="opacity:0.75;margin-top:0.2rem;">ERA · REVIVE+ (2026)</div>
+                  </div>
+                  <div class="dive-pass__serial" id="pass-serial-preview">NO. IVE-2021-4096</div>
+                </div>
+              </div>
+              <p class="kicker-muted" style="text-align:center;margin:0;">
+                即時預覽 · 支援 1200×740 高解析 PNG 離線匯出
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel 03: Letters to IVE Guestbook -->
+        <div
+          class="sanctuary-panel"
+          data-sanctuary-panel="letters"
+          role="tabpanel"
+          aria-labelledby="tab-letters"
+        >
+          <div class="letters-layout">
+            <form class="letters-composer" id="letter-form">
+              <div class="kicker">LETTRES À IVE · 五週年手札</div>
+              <h3 class="letters-composer__title">留下一封給 IVE 的短箋</h3>
+
+              <div class="field">
+                <label class="field__label" for="letter-to-input">收件對象 Recipient</label>
+                <select id="letter-to-input" class="field__select"></select>
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="letter-author-input">你的署名 Your Name</label>
+                <input
+                  type="text"
+                  id="letter-author-input"
+                  class="field__input"
+                  maxlength="24"
+                  placeholder="例如：台北的 DIVE"
+                />
+              </div>
+
+              <div class="field">
+                <label class="field__label" for="letter-body-input">祝福短箋 Message</label>
+                <textarea
+                  id="letter-body-input"
+                  class="field__textarea"
+                  maxlength="260"
+                  placeholder="寫下你最想對 IVE 說的話、最難忘的一首歌或舞台記憶……"
+                  required
+                ></textarea>
+              </div>
+
+              <button type="submit" class="btn-primary" id="letter-submit-btn">
+                封緘並貼上短箋牆 →
+              </button>
+              <p style="margin:0;font-size:0.74rem;color:var(--ink-muted);">
+                短箋會即時保存在你的瀏覽器本地空間，隨時回來都能翻閱。
+              </p>
+            </form>
+
+            <div>
+              <div class="letters-wall__bar">
+                <span class="kicker-muted" id="letters-count">共收錄 4 封短箋</span>
+                <label class="sr-only" for="letter-filter-select">篩選收件對象</label>
+                <select
+                  id="letter-filter-select"
+                  class="field__select"
+                  style="width:auto;min-width:190px;padding:0.48rem 0.75rem;font-size:0.8rem;"
+                ></select>
+              </div>
+              <div class="letters-wall__grid" id="letters-wall-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       COLOPHON FOOTER
+       ====================================================================== -->
+  <footer class="colophon">
+    <div class="container">
+      <div class="colophon__top">
+        <div>
+          <p class="colophon__logo">ATELIER <em>IVE</em></p>
+          <p class="colophon__desc">
+            一座以紙本雜誌美學與靜謐沙龍為靈感打造的 IVE 五週年非官方粉絲典藏空間。從 2021.12.01 至今，與全世界 DIVE 一同珍藏每一段優雅而耀眼的旋律。
+          </p>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">ISSUE INDEX · 目錄</h3>
+          <ul class="colophon__links">
+            <li><a href="#cover">封面特集 Cover Story</a></li>
+            <li><a href="#muses">六位繆思 Les Six Muses</a></li>
+            <li><a href="#salon">音樂沙龍 Salon de Vinyle</a></li>
+            <li><a href="#chronicle">五年編年 Chronique 2021–2026</a></li>
+            <li><a href="#sanctuary">DIVE 手札 Le Sanctuaire</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">OFFICIAL CHANNELS · 官方連結</h3>
+          <ul class="colophon__links">
+            <li><a href="https://www.youtube.com/@IVEstarship" target="_blank" rel="noopener noreferrer">YouTube Official ↗</a></li>
+            <li><a href="https://www.instagram.com/ivestarship/" target="_blank" rel="noopener noreferrer">Instagram @ivestarship ↗</a></li>
+            <li><a href="https://x.com/IVEstarship" target="_blank" rel="noopener noreferrer">X (Twitter) @IVEstarship ↗</a></li>
+            <li><a href="https://ive-official.com/" target="_blank" rel="noopener noreferrer">IVE Official Website ↗</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="colophon__bottom">
+        <span>ATELIER IVE · ISSUE NO. 05 (WINTER 2026) — FAN-CURATED EDITORIAL TRIBUTE FOR DIVE</span>
+        <a href="#cover">BACK TO TOP ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Member Dossier Book-Spread Modal -->
+  <div
+    class="modal-backdrop"
+    id="member-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="dossier-title"
+    aria-hidden="true"
+  >
+    <div class="dossier">
+      <button type="button" class="dossier__close" id="dossier-close-btn" aria-label="關閉人物誌視窗">
+        ×
+      </button>
+      <div class="dossier__visual" id="dossier-visual"></div>
+      <div class="dossier__body" id="dossier-body"></div>
+    </div>
+  </div>
+
+  <!-- Editorial Toast Notification -->
+  <div class="toast" id="atelier-toast" role="status" aria-live="polite"></div>
+
+  <script src="./scripts/data.js"></script>
+  <script src="./scripts/app.js"></script>
+</body>
+</html>
