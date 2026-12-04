@@ -1,0 +1,882 @@
+/* ==========================================================================
+   ATELIER IVE — Section IV: La Galerie de Scène & Stage Playbill Modal
+   Dark Salon Contrast Band + Archival Printed Playbill Book-Spread
+   ========================================================================== */
+
+.stage-gallery {
+  padding-block: var(--section-py);
+  background: var(--salon-bg);
+  color: var(--salon-ink);
+  border-top: 1px solid rgba(250, 247, 242, 0.08);
+  border-bottom: 1px solid rgba(250, 247, 242, 0.08);
+}
+
+/* --------------------------------------------------------------------------
+   1. Tour Milestone Metrics Ledger
+   -------------------------------------------------------------------------- */
+
+.stage-gallery__metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--salon-border);
+  border: 1px solid var(--salon-border);
+  margin-bottom: clamp(2rem, 4vw, 2.75rem);
+}
+
+.stage-metric {
+  min-width: 0;
+  background: var(--salon-surface);
+  padding: clamp(1.15rem, 2.2vw, 1.65rem) clamp(1rem, 2vw, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  transition: background var(--transition-fast);
+}
+
+.stage-metric:hover {
+  background: var(--salon-elevated);
+}
+
+.stage-metric__val {
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3vw, 2.55rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  color: var(--gold-light);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-metric__label {
+  margin-top: 0.28rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--salon-ink);
+}
+
+.stage-metric__sub {
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--salon-muted);
+  overflow-wrap: break-word;
+}
+
+/* --------------------------------------------------------------------------
+   2. Category Filter Toolbar & Saved Toggle
+   -------------------------------------------------------------------------- */
+
+.stage-gallery__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  flex-wrap: wrap;
+  padding-bottom: 1.15rem;
+  margin-bottom: clamp(1.85rem, 3.5vw, 2.5rem);
+  border-bottom: 1px solid var(--salon-border);
+}
+
+.stage-gallery__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 1.4rem;
+}
+
+.stage-filter-tab {
+  position: relative;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--salon-muted);
+  padding-block: 0.35rem;
+  transition: color var(--transition-fast);
+}
+
+.stage-filter-tab::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--gold-light);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--transition-fast);
+}
+
+.stage-filter-tab:hover,
+.stage-filter-tab.is-active,
+.stage-filter-tab[aria-selected="true"] {
+  color: var(--salon-ink);
+}
+
+.stage-filter-tab.is-active::after,
+.stage-filter-tab[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+
+.stage-saved-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.52rem 1.05rem;
+  border: 1px solid var(--salon-border);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--salon-ink);
+  background: var(--salon-surface);
+  white-space: nowrap;
+  transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+}
+
+.stage-saved-toggle:hover {
+  border-color: rgba(207, 177, 127, 0.58);
+  background: var(--salon-elevated);
+}
+
+.stage-saved-toggle[aria-pressed="true"],
+.stage-saved-toggle.is-active {
+  border-color: var(--gold-light);
+  background: rgba(207, 177, 127, 0.14);
+  color: var(--gold-light);
+}
+
+#stage-saved-count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------------------------
+   3. Stage Archive Grid & Collector Plates
+   -------------------------------------------------------------------------- */
+
+.stage-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(1.5rem, 3vw, 2.25rem);
+}
+
+.stage-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-border);
+  transition: transform var(--transition-slow), border-color var(--transition-fast), box-shadow var(--transition-slow);
+}
+
+.stage-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(207, 177, 127, 0.65);
+  box-shadow: 0 22px 48px rgba(8, 6, 5, 0.42);
+}
+
+.stage-card.is-saved,
+.stage-card:has(.stage-card__save-btn[aria-pressed="true"]) {
+  border-color: rgba(207, 177, 127, 0.38);
+}
+
+.stage-card__plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: clamp(1rem, 2vw, 1.35rem);
+  aspect-ratio: 16 / 10;
+  min-height: 215px;
+  overflow: hidden;
+  background: var(--stage-bg, var(--salon-elevated));
+  color: var(--stage-accent, var(--gold-light));
+  border-bottom: 1px solid var(--salon-border);
+  cursor: pointer;
+}
+
+.stage-card__plate::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid currentColor;
+  opacity: 0.22;
+  pointer-events: none;
+  transition: opacity var(--transition-fast), inset var(--transition-slow);
+}
+
+.stage-card:hover .stage-card__plate::before {
+  opacity: 0.42;
+  inset: 11px;
+}
+
+.stage-card__plate-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: currentColor;
+}
+
+.stage-card__plate-top > span:not(.stage-card__saved-badge):nth-child(2) {
+  color: rgba(246, 241, 233, 0.82);
+  text-align: right;
+}
+
+.stage-card__svg {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.5rem;
+  color: var(--stage-accent, var(--gold-light));
+}
+
+.stage-card__svg svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  max-height: 100%;
+  display: block;
+  transition: transform var(--transition-slow);
+}
+
+.stage-card:hover .stage-card__svg svg {
+  transform: scale(1.03);
+}
+
+.stage-card__saved-badge {
+  position: absolute;
+  bottom: 0.9rem;
+  right: 1.05rem;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.58rem;
+  border: 1px solid var(--gold-light);
+  background: rgba(22, 19, 17, 0.86);
+  color: var(--gold-light);
+  font-family: var(--font-sans);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.stage-card__plate-top .stage-card__saved-badge {
+  position: static;
+  color: var(--gold-light);
+}
+
+.stage-card__body {
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.stage-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.85rem;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.stage-card__title {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.48rem, 2.3vw, 1.88rem);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: 0.02em;
+  color: var(--salon-ink);
+  cursor: pointer;
+  overflow-wrap: break-word;
+  transition: color var(--transition-fast);
+}
+
+.stage-card:hover .stage-card__title {
+  color: var(--gold-light);
+}
+
+.stage-card__venue {
+  margin: 0;
+  font-family: var(--font-serif-tc);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(246, 241, 233, 0.84);
+  overflow-wrap: break-word;
+}
+
+.stage-card__highlight {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.78;
+  color: var(--salon-muted);
+}
+
+.stage-card__footer {
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--salon-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.stage-card__open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--salon-ink);
+  transition: color var(--transition-fast), transform var(--transition-fast);
+}
+
+.stage-card__open-btn:hover,
+.stage-card:hover .stage-card__open-btn {
+  color: var(--gold-light);
+}
+
+.stage-card__save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.88rem;
+  border: 1px solid var(--salon-border);
+  background: transparent;
+  color: var(--salon-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+
+.stage-card__save-btn:hover {
+  border-color: rgba(207, 177, 127, 0.58);
+  color: var(--salon-ink);
+}
+
+.stage-card__save-btn[aria-pressed="true"],
+.stage-card__save-btn.is-saved,
+.stage-card__save-btn.is-active {
+  border-color: var(--gold-light);
+  background: rgba(207, 177, 127, 0.14);
+  color: var(--gold-light);
+}
+
+/* Empty State (0 saved items) */
+.stage-gallery__empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: clamp(2.5rem, 5vw, 4rem) clamp(1.5rem, 4vw, 3rem);
+  background: var(--salon-surface);
+  border: 1px solid var(--salon-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.stage-gallery__empty-title {
+  margin: 0;
+  font-family: var(--font-serif-tc);
+  font-size: clamp(1.18rem, 2vw, 1.42rem);
+  font-weight: 500;
+  color: var(--salon-ink);
+}
+
+.stage-gallery__empty-desc {
+  margin: 0;
+  max-width: 44ch;
+  font-size: 0.88rem;
+  line-height: 1.75;
+  color: var(--salon-muted);
+}
+
+#stage-reset-filter-btn {
+  margin-top: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.45rem;
+  border: 1px solid var(--gold-light);
+  background: transparent;
+  color: var(--salon-ink);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+#stage-reset-filter-btn:hover {
+  background: var(--gold-light);
+  color: var(--salon-bg);
+}
+
+/* --------------------------------------------------------------------------
+   4. Stage Playbill Book-Spread Modal (#stage-modal .stage-playbill)
+   -------------------------------------------------------------------------- */
+
+.stage-playbill {
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--paper-alabaster);
+  color: var(--ink-primary);
+  border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-modal);
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  transform: translateY(16px);
+  transition: transform 420ms var(--ease-editorial);
+}
+
+.modal-backdrop.is-open .stage-playbill {
+  transform: translateY(0);
+}
+
+.stage-playbill__close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 10;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-alabaster);
+  color: var(--ink-primary);
+  font-size: 1.25rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.stage-playbill__close:hover {
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border-color: var(--ink-primary);
+}
+
+.stage-playbill__visual {
+  padding: clamp(1.5rem, 3vw, 2.35rem);
+  background: var(--stage-bg, var(--salon-bg));
+  color: var(--salon-ink);
+  border-right: 1px solid var(--hairline);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.2rem;
+  min-width: 0;
+}
+
+.stage-playbill__plate-code {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--stage-accent, var(--gold-light));
+  line-height: 1.5;
+}
+
+.stage-playbill__art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--stage-bg, rgba(16, 13, 11, 0.36));
+  color: var(--stage-accent, var(--gold-light));
+  border: 1px solid rgba(250, 247, 242, 0.18);
+}
+
+.stage-playbill__art::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid currentColor;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+.stage-playbill__art svg {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  max-height: 100%;
+  display: block;
+}
+
+.stage-playbill__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.06rem;
+  line-height: 1.45;
+  color: var(--salon-ink);
+}
+
+.stage-playbill__attendance {
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(250, 247, 242, 0.16);
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--stage-accent, var(--gold-light));
+}
+
+.stage-playbill__body {
+  padding: clamp(1.65rem, 3.5vw, 2.65rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-width: 0;
+}
+
+.stage-playbill__kicker {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  padding-right: 2.75rem;
+}
+
+.stage-playbill__title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: 0.02em;
+  color: var(--ink-primary);
+  padding-right: 2.5rem;
+  overflow-wrap: break-word;
+}
+
+.stage-playbill__subtitle {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-serif-tc);
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  overflow-wrap: break-word;
+}
+
+.stage-playbill__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.25rem;
+  padding-block: 1rem;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.stage-playbill__fact {
+  min-width: 0;
+}
+
+.stage-playbill__fact-label {
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.stage-playbill__fact-val {
+  margin-top: 0.18rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.stage-playbill__essay {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.88;
+  color: var(--ink-secondary);
+}
+
+.stage-playbill__setlist {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.stage-playbill__track {
+  display: flex;
+  align-items: baseline;
+  gap: 0.85rem;
+  padding: 0.56rem 0.25rem;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--ink-primary);
+}
+
+.stage-playbill__track-num {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.94rem;
+  color: var(--gold);
+  min-width: 1.4rem;
+  flex-shrink: 0;
+}
+
+.stage-playbill__track-name {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.stage-playbill__actions {
+  margin-top: auto;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.stage-playbill__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.stage-playbill__actions button,
+#stage-modal-play-btn,
+#stage-modal-save-btn,
+#stage-modal-prev-btn,
+#stage-modal-next-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+#stage-modal-play-btn {
+  padding: 0.72rem 1.35rem;
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border: 1px solid var(--ink-primary);
+}
+
+#stage-modal-play-btn:hover {
+  background: var(--rose);
+  border-color: var(--rose);
+  color: var(--paper-ivory);
+  transform: translateY(-1px);
+}
+
+#stage-modal-save-btn {
+  padding: 0.72rem 1.2rem;
+  background: transparent;
+  color: var(--ink-primary);
+  border: 1px solid var(--hairline-strong);
+}
+
+#stage-modal-save-btn:hover {
+  background: var(--paper-linen);
+  border-color: var(--ink-primary);
+}
+
+#stage-modal-save-btn[aria-pressed="true"],
+#stage-modal-save-btn.is-saved,
+#stage-modal-save-btn.is-active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--ink-primary);
+}
+
+#stage-modal-prev-btn,
+#stage-modal-next-btn {
+  padding: 0.52rem 0.92rem;
+  background: var(--paper-alabaster);
+  color: var(--ink-primary);
+  border: 1px solid var(--hairline-strong);
+}
+
+#stage-modal-prev-btn:hover,
+#stage-modal-next-btn:hover {
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border-color: var(--ink-primary);
+}
+
+/* --------------------------------------------------------------------------
+   5. Responsive Breakpoints & Reduced Motion Accessibility
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+  .stage-playbill {
+    grid-template-columns: 1fr;
+    max-width: 660px;
+  }
+
+  .stage-playbill__visual {
+    border-right: none;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .stage-playbill__plate-code {
+    padding-right: 3rem;
+  }
+
+  .stage-playbill__kicker,
+  .stage-playbill__title {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .stage-gallery__metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .stage-gallery__toolbar {
+    align-items: flex-start;
+  }
+
+  .stage-gallery__tabs {
+    gap: 0.45rem 1rem;
+  }
+
+  .stage-gallery__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-playbill__visual,
+  .stage-playbill__body {
+    padding: 1.35rem;
+  }
+
+  .stage-playbill__facts {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-playbill__nav {
+    margin-left: 0;
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .stage-metric {
+    padding: 1rem 0.85rem;
+  }
+
+  .stage-card__plate {
+    min-height: 190px;
+    padding: 0.95rem;
+  }
+
+  .stage-card__body {
+    padding: 1.15rem;
+  }
+
+  .stage-playbill__visual,
+  .stage-playbill__body {
+    padding: 1.15rem;
+  }
+
+  #stage-modal-play-btn,
+  #stage-modal-save-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-metric,
+  .stage-filter-tab,
+  .stage-filter-tab::after,
+  .stage-saved-toggle,
+  .stage-card,
+  .stage-card__plate::before,
+  .stage-card__svg svg,
+  .stage-card__title,
+  .stage-card__open-btn,
+  .stage-card__save-btn,
+  .stage-playbill,
+  .stage-playbill__close,
+  .stage-playbill__actions button,
+  #stage-modal-play-btn,
+  #stage-modal-save-btn,
+  #stage-modal-prev-btn,
+  #stage-modal-next-btn,
+  #stage-reset-filter-btn {
+    transition: none !important;
+  }
+
+  .stage-card:hover,
+  .stage-card:hover .stage-card__svg svg,
+  #stage-modal-play-btn:hover {
+    transform: none !important;
+  }
+
+  .stage-playbill {
+    transform: none !important;
+  }
+}

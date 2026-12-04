@@ -40,6 +40,8 @@
   />
   <link rel="stylesheet" href="./styles/fonts.css" />
   <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/stage-gallery.css" />
+  <link rel="stylesheet" href="./styles/soul-quiz.css" />
 </head>
 <body>
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -65,6 +67,7 @@
         <a href="#muses" class="masthead__link">六位繆思</a>
         <a href="#salon" class="masthead__link">音樂沙龍</a>
         <a href="#chronicle" class="masthead__link">五年編年</a>
+        <a href="#stage-gallery" class="masthead__link">舞台畫廊</a>
         <a href="#sanctuary" class="masthead__link">DIVE 手札</a>
       </nav>
 
@@ -103,6 +106,7 @@
         <li><a href="#muses" class="mobile-nav__link"><span>六位繆思</span><span>Les Six Muses</span></a></li>
         <li><a href="#salon" class="mobile-nav__link"><span>音樂沙龍</span><span>Salon de Vinyle</span></a></li>
         <li><a href="#chronicle" class="mobile-nav__link"><span>五年編年</span><span>Chronique</span></a></li>
+        <li><a href="#stage-gallery" class="mobile-nav__link"><span>舞台畫廊</span><span>La Galerie</span></a></li>
         <li><a href="#sanctuary" class="mobile-nav__link"><span>DIVE 手札</span><span>Le Sanctuaire</span></a></li>
       </ul>
     </nav>
@@ -155,9 +159,17 @@
               <span class="hero__toc-num">03.</span>
               <span>Chronique — 五週年璀璨大事紀</span>
             </a>
-            <a href="#sanctuary" class="hero__toc-item">
+            <a href="#stage-gallery" class="hero__toc-item">
               <span class="hero__toc-num">04.</span>
+              <span>La Galerie de Scène — 巡演與舞台典藏畫廊</span>
+            </a>
+            <a href="#sanctuary" class="hero__toc-item">
+              <span class="hero__toc-num">05.</span>
               <span>Le Sanctuaire — 抽籤、DIVE 收藏卡與手寫短箋</span>
+            </a>
+            <a href="#sanctuary" class="hero__toc-item" id="hero-toc-quiz-link">
+              <span class="hero__toc-num">06.</span>
+              <span>L'Examen DIVE — 靈魂專輯測驗</span>
             </a>
           </div>
         </div>
@@ -352,13 +364,49 @@
     </section>
 
     <!-- ====================================================================
-         SECTION IV — LE SANCTUAIRE DIVE (Interactive Fan Sanctuary)
+         SECTION IV — LA GALERIE DE SCÈNE (World Tour & Stage Archive)
+         ==================================================================== -->
+    <section class="stage-gallery" id="stage-gallery" aria-labelledby="stage-gallery-heading">
+      <div class="container">
+        <div class="section-header section-header--dark reveal">
+          <div>
+            <div class="kicker">CHAPTER IV · WORLD TOUR &amp; STAGE ARCHIVE</div>
+            <h2 class="section-header__title" id="stage-gallery-heading">
+              LA GALERIE DE SCÈNE <span>巡演與舞台典藏畫廊</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            從首爾奧林匹克體操競技場到東京巨蛋與芝加哥 Lollapalooza，典藏 IVE 五年間橫跨世界舞台的閃耀時刻。點選任一舞台畫報即可翻閱現場節目單與幕後紀實。
+          </p>
+        </div>
+
+        <div class="stage-gallery__metrics reveal" id="stage-gallery-metrics" aria-label="巡演里程碑摘要"></div>
+
+        <div class="stage-gallery__toolbar reveal">
+          <div class="stage-gallery__tabs" id="stage-gallery-filters" role="tablist" aria-label="舞台類別篩選">
+            <button type="button" class="stage-filter-tab is-active" data-stage-filter="all" role="tab" aria-selected="true">ALL · 全部舞台</button>
+            <button type="button" class="stage-filter-tab" data-stage-filter="tour" role="tab" aria-selected="false">WORLD TOUR · 世界巡演</button>
+            <button type="button" class="stage-filter-tab" data-stage-filter="festival" role="tab" aria-selected="false">FESTIVAL · 國際音樂節</button>
+            <button type="button" class="stage-filter-tab" data-stage-filter="awards" role="tab" aria-selected="false">AWARDS · 頒獎典禮</button>
+            <button type="button" class="stage-filter-tab" data-stage-filter="showcase" role="tab" aria-selected="false">SHOWCASE · 紀念舞台</button>
+          </div>
+          <button type="button" class="stage-saved-toggle" id="stage-saved-toggle" aria-pressed="false">
+            <span aria-hidden="true">★</span> 已收藏舞台 (<span id="stage-saved-count">0</span>)
+          </button>
+        </div>
+
+        <div class="stage-gallery__grid" id="stage-gallery-grid" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         SECTION V — LE SANCTUAIRE DIVE (Interactive Fan Sanctuary)
          ==================================================================== -->
     <section class="sanctuary" id="sanctuary" aria-labelledby="sanctuary-heading">
       <div class="container">
         <div class="section-header reveal">
           <div>
-            <div class="kicker">CHAPTER IV · INTERACTIVE FAN SANCTUARY</div>
+            <div class="kicker">CHAPTER V · INTERACTIVE FAN SANCTUARY</div>
             <h2 class="section-header__title" id="sanctuary-heading">
               LE SANCTUAIRE <span>DIVE 專屬互動手札</span>
             </h2>
@@ -398,6 +446,16 @@
             id="tab-letters"
           >
             <span>03.</span> 給 IVE 的五週年短箋牆
+          </button>
+          <button
+            type="button"
+            class="sanctuary-tab"
+            data-sanctuary-tab="quiz"
+            role="tab"
+            aria-selected="false"
+            id="tab-quiz"
+          >
+            <span>04.</span> 靈魂專輯測驗
           </button>
         </div>
 
@@ -615,6 +673,16 @@
             </div>
           </div>
         </div>
+
+        <!-- Panel 04: Soul Album Quiz -->
+        <div
+          class="sanctuary-panel"
+          data-sanctuary-panel="quiz"
+          role="tabpanel"
+          aria-labelledby="tab-quiz"
+        >
+          <div class="quiz-shell" id="soul-quiz-root"></div>
+        </div>
       </div>
     </section>
   </main>
@@ -639,6 +707,7 @@
             <li><a href="#muses">六位繆思 Les Six Muses</a></li>
             <li><a href="#salon">音樂沙龍 Salon de Vinyle</a></li>
             <li><a href="#chronicle">五年編年 Chronique 2021–2026</a></li>
+            <li><a href="#stage-gallery">舞台畫廊 La Galerie de Scène</a></li>
             <li><a href="#sanctuary">DIVE 手札 Le Sanctuaire</a></li>
           </ul>
         </div>
@@ -676,6 +745,24 @@
       </button>
       <div class="dossier__visual" id="dossier-visual"></div>
       <div class="dossier__body" id="dossier-body"></div>
+    </div>
+  </div>
+
+  <!-- Stage Playbill Archive Modal -->
+  <div
+    class="modal-backdrop"
+    id="stage-modal"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="stage-modal-title"
+    aria-hidden="true"
+  >
+    <div class="stage-playbill">
+      <button type="button" class="stage-playbill__close" id="stage-modal-close-btn" aria-label="關閉舞台典藏視窗">
+        ×
+      </button>
+      <div class="stage-playbill__visual" id="stage-modal-visual"></div>
+      <div class="stage-playbill__body" id="stage-modal-body"></div>
     </div>
   </div>
 
@@ -810,6 +897,10 @@
   <div class="toast" id="atelier-toast" role="status" aria-live="polite"></div>
 
   <script src="./scripts/data.js"></script>
+  <script src="./scripts/stage-data.js"></script>
+  <script src="./scripts/quiz-data.js"></script>
   <script src="./scripts/app.js"></script>
+  <script src="./scripts/stage-gallery.js"></script>
+  <script src="./scripts/soul-quiz.js"></script>
 </body>
 </html>
