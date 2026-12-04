@@ -10,8 +10,8 @@
   - 動態即時計算自 `2021.12.01` 出道以來的 `D+XXXX WITH DIVE` 同行天數。
   - 象牙棉紙微紋理、暖調洞石與鎏金排印美學、經典雜誌首字下沉與閱讀進度金線。
 - **六位繆思人物誌（Les Six Muses）**
-  - 為安俞真、金秋天、直井怜、張員瑛、Liz、李賢瑞六位成員設計專屬高訂雕版象徵畫版（SVG）。
-  - 點擊可開啟書冊對頁式人物檔案（支援鍵盤 `←` / `→` / `Esc` 切換），含生日倒數、MINIVE 官方角色與《REVIVE+》個人獨唱曲，並可設定「我的本命 Bias」（即時同步至會員卡）。
+  - 收錄安俞真、金秋天、直井怜、張員瑛、Liz、李賢瑞六位成員出席國際時尚與品牌活動的真實高畫質寫真（Wikimedia Commons CC BY 3.0／4.0 授權），搭配細緻內框與對頁檔案視窗。
+  - 點擊可開啟書冊對頁式人物檔案（支援鍵盤 `←` / `→` / `Esc` 切換），含生日倒數、MINIVE 官方角色、專屬象徵印記與《REVIVE+》個人獨唱曲，並可設定「我的本命 Bias」（即時同步至會員卡）。
 - **典藏音樂沙龍（Salon de Vinyle）**
   - 深焙炭黑對比聽音空間，完整收錄 2021《ELEVEN》至 2026《REVIVE+》與《Looks Can Kill》共 10 個韓國音樂時代。
   - 支援正規／迷你／單曲分類篩選、黑膠唱盤旋轉動畫、各時代專屬 Web Audio API 沙龍和弦音效，以及完整曲目與官方 MV 快捷入口。
@@ -36,7 +36,14 @@ ive-little-world/
     ├── favicon.svg              # ATELIER IVE 徽章圖示
     └── images/
         ├── atelier-cover.jpg    # 封面靜物攝影
-        └── atelier-preface.jpg  # 序言晨光靜物攝影
+        ├── atelier-preface.jpg  # 序言晨光靜物攝影
+        └── members/             # 六位成員真實寫真（CC BY 3.0 / 4.0）
+            ├── yujin.jpg
+            ├── gaeul.jpg
+            ├── rei.jpg
+            ├── wonyoung.jpg
+            ├── liz.jpg
+            └── leeseo.jpg
 ```
 
 ## 本機預覽

@@ -294,13 +294,20 @@
           >
             <div
               class="muse-card__plate"
-              style="--plate-bg: ${m.plateBg}; --plate-accent: ${m.plateAccent};"
+              style="--plate-bg: ${m.plateBg}; --plate-accent: ${m.plateAccent}; --photo-pos: ${m.photoPosition || "center 18%"};"
             >
+              <img
+                class="muse-card__photo"
+                src="${escapeHtml(m.photo)}"
+                alt="${escapeHtml(m.photoAlt)}"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="muse-card__scrim" aria-hidden="true"></div>
               <div class="muse-card__plate-top">
                 <span class="muse-card__roman">NO. ${m.roman}</span>
                 ${isBias ? '<span class="muse-card__bias-mark">MY BIAS</span>' : `<span>${formatBirthdayDisplay(m.birthday).slice(5)}</span>`}
               </div>
-              <div class="muse-card__emblem">${m.emblemSvg}</div>
               <div class="muse-card__plate-foot">
                 <div class="muse-card__french">${escapeHtml(m.frenchTitle)}</div>
                 <div class="muse-card__minive">MINIVE · ${escapeHtml(m.minive)}</div>
@@ -379,14 +386,23 @@
 
     visual.style.setProperty("--plate-bg", m.plateBg);
     visual.style.setProperty("--plate-accent", m.plateAccent);
+    visual.style.setProperty("--photo-pos", m.photoPosition || "center 18%");
 
     visual.innerHTML = `
-      <div class="dossier__plate-inner">
-        <div class="kicker-muted">LES SIX MUSES · PLATE ${m.roman}</div>
-        <div class="dossier__emblem">${m.emblemSvg}</div>
-        <div>
-          <div class="muse-card__french">${escapeHtml(m.frenchTitle)}</div>
-          <div class="muse-card__minive">MINIVE · ${escapeHtml(m.minive)} (${escapeHtml(m.miniveDesc)})</div>
+      <div class="dossier__photo-frame">
+        <div class="dossier__photo-wrap">
+          <img
+            src="${escapeHtml(m.photo)}"
+            alt="${escapeHtml(m.photoAlt)}"
+            decoding="async"
+          />
+        </div>
+        <div class="dossier__photo-caption">
+          <div>
+            <div class="dossier__french-caption">${escapeHtml(m.frenchTitle)}</div>
+            <div class="dossier__credit">${escapeHtml(m.photoCredit || "Wikimedia Commons (CC BY)")}</div>
+          </div>
+          <div class="dossier__seal" aria-hidden="true">${m.emblemSvg}</div>
         </div>
       </div>
       <div class="dossier__swatch-row">
