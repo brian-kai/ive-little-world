@@ -28,14 +28,17 @@
 
 ```text
 ive-little-world/
-├── index.html                   # 雜誌主頁面（語意化 HTML5）
+├── index.html                   # 雜誌主頁面（語意化 HTML5，零外部字體 CDN 依賴）
+├── vercel.json                  # Vercel 靜態部署與字體長效快取設定
 ├── styles/
+│   ├── fonts.css                # 內嵌字體宣告（Cormorant Garamond / Noto Serif TC / Plus Jakarta Sans / Noto Sans TC）
 │   └── main.css                 # 優雅雜誌風 Vanilla CSS 設計系統
 ├── scripts/
 │   ├── data.js                  # 2021–2026 IVE 成員、音樂與語錄資料庫
 │   └── app.js                   # 互動引擎（人物誌、黑膠沙龍、抽籤、Canvas 匯出、短箋牆）
 └── assets/
     ├── favicon.svg              # ATELIER IVE 徽章圖示
+    ├── fonts/                   # 全站本地 WOFF2 切分字體（跨地區不依賴 Google Fonts）
     └── images/
         ├── atelier-cover.jpg    # 封面靜物攝影
         ├── atelier-preface.jpg  # 序言晨光靜物攝影
