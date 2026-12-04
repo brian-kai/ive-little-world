@@ -14,7 +14,9 @@
   - 點擊可開啟書冊對頁式人物檔案（支援鍵盤 `←` / `→` / `Esc` 切換），含生日倒數、MINIVE 官方角色、專屬象徵印記與《REVIVE+》個人獨唱曲，並可設定「我的本命 Bias」（即時同步至會員卡）。
 - **典藏音樂沙龍（Salon de Vinyle）**
   - 深焙炭黑對比聽音空間，完整收錄 2021《ELEVEN》至 2026《REVIVE+》與《Looks Can Kill》共 10 個韓國音樂時代。
-  - 支援正規／迷你／單曲分類篩選、黑膠唱盤旋轉動畫、各時代專屬 Web Audio API 沙龍和弦音效，以及完整曲目與官方 MV 快捷入口。
+  - 支援正規／迷你／單曲分類篩選、黑膠唱盤旋轉動畫、一鍵播放各時代官方主打歌曲、以及官方 MV 快捷入口。
+- **ATELIER RADIO 官方背景音樂播放器（YouTube + Spotify）**
+  - 左下角極簡黑金浮動播放器與頂欄快捷 `BGM` 切換鈕，收錄 12 首 IVE 官方歌曲（*LOVE DIVE*、*I AM*、*REBEL HEART*、*ATTITUDE*、*BANG BANG*、*BLACKHOLE*、*Looks Can Kill*、*XOXZ*、*HEYA*、*Either Way*、*After LIKE*、*ELEVEN*），支援曲目切換、自動連播、音量記憶與 **Spotify 官方歌單** 雙來源切換。
 - **五年璀璨編年史（Chronique 2021–2026）**
   - 梳理從七日一位神話、東京巨蛋、Lollapalooza 到二專六人獨唱與九張百萬銷量的里程碑。
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**

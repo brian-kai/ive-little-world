@@ -547,7 +547,11 @@
     if (sleeveYear) sleeveYear.textContent = era.date;
 
     if (linerNotes) {
-      const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(era.youtubeQuery)}`;
+      const featuredTrack = (DATA.soundtrack || []).find((s) => s.id === era.featuredTrackId);
+      const ytUrl = featuredTrack
+        ? `https://www.youtube.com/watch?v=${featuredTrack.ytId}`
+        : `https://www.youtube.com/results?search_query=${encodeURIComponent(era.youtubeQuery)}`;
+
       linerNotes.innerHTML = `
         <div class="liner-notes__meta">
           <span>${escapeHtml(era.typeLabel)}</span>
@@ -575,14 +579,28 @@
             .join("")}
         </ol>
         <div class="liner-notes__actions">
-          <a class="btn-salon" href="${ytUrl}" target="_blank" rel="noopener noreferrer">
-            前往 YouTube 觀賞官方 MV ↗
+          ${
+            featuredTrack
+              ? `<button type="button" class="btn-salon" id="salon-play-official-btn">▶ 立即播放〈${escapeHtml(featuredTrack.title)}〉</button>`
+              : ""
+          }
+          <a class="btn-salon btn-salon--ghost" href="${ytUrl}" target="_blank" rel="noopener noreferrer">
+            前往 YouTube 原片 ↗
           </a>
           <button type="button" class="btn-salon btn-salon--ghost" id="toggle-spin-btn">
             ${state.vinylSpinning ? "暫停黑膠旋轉" : "啟動黑膠旋轉"}
           </button>
         </div>
       `;
+
+      const playOfficialBtn = document.getElementById("salon-play-official-btn");
+      if (playOfficialBtn && featuredTrack) {
+        playOfficialBtn.addEventListener("click", () => {
+          state.vinylSpinning = true;
+          if (disc) disc.classList.add("is-spinning");
+          playSoundtrackById(featuredTrack.id, true);
+        });
+      }
 
       const spinBtn = document.getElementById("toggle-spin-btn");
       if (spinBtn) {
@@ -1216,6 +1234,465 @@
   }
 
   /* --------------------------------------------------------------------------
+     ATELIER RADIO — Official IVE YouTube IFrame API & Spotify Mini-Player
+     -------------------------------------------------------------------------- */
+
+  const RADIO_STORAGE_KEY = "atelier_ive_radio_v1";
+  const radioState = {
+    trackIndex: 0,
+    volume: 55,
+    muted: false,
+    isPlaying: false,
+    expanded: false,
+    source: "youtube",
+    spotifyLoaded: false,
+    ytApiReady: false,
+    ytPlayerReady: false,
+    pendingPlay: false,
+    consecutiveErrors: 0
+  };
+
+  let ytPlayer = null;
+
+  function loadSavedRadioPrefs() {
+    const saved = loadStorage(RADIO_STORAGE_KEY, null);
+    if (!saved) return;
+    if (
+      typeof saved.trackIndex === "number" &&
+      DATA.soundtrack &&
+      saved.trackIndex >= 0 &&
+      saved.trackIndex < DATA.soundtrack.length
+    ) {
+      radioState.trackIndex = saved.trackIndex;
+    }
+    if (typeof saved.volume === "number" && saved.volume >= 0 && saved.volume <= 100) {
+      radioState.volume = saved.volume;
+    }
+  }
+
+  function saveRadioPrefs() {
+    saveStorage(RADIO_STORAGE_KEY, {
+      trackIndex: radioState.trackIndex,
+      volume: radioState.volume
+    });
+  }
+
+  function getCurrentTrack() {
+    const list = DATA.soundtrack || [];
+    return list[radioState.trackIndex] || list[0];
+  }
+
+  function updateRadioUI() {
+    const track = getCurrentTrack();
+    if (!track) return;
+
+    const dock = document.getElementById("atelier-radio");
+    const kicker = document.getElementById("radio-status-kicker");
+    const title = document.getElementById("radio-track-title");
+    const playBtn = document.getElementById("radio-play-btn");
+    const extLink = document.getElementById("radio-yt-ext-link");
+    const muteBtn = document.getElementById("radio-mute-btn");
+    const volSlider = document.getElementById("radio-volume-slider");
+    const mastheadBtn = document.getElementById("masthead-bgm-btn");
+    const mastheadLabel = document.getElementById("masthead-bgm-label");
+
+    if (dock) {
+      dock.classList.toggle("is-playing", radioState.isPlaying);
+      dock.classList.toggle("is-expanded", radioState.expanded);
+    }
+
+    if (kicker) {
+      if (radioState.source === "spotify") {
+        kicker.textContent = "SPOTIFY · IVE OFFICIAL";
+      } else if (radioState.isPlaying) {
+        kicker.textContent = "NOW PLAYING · OFFICIAL";
+      } else if (radioState.pendingPlay) {
+        kicker.textContent = "LOADING · 請稍候…";
+      } else {
+        kicker.textContent = "ATELIER RADIO · 點擊播放";
+      }
+    }
+
+    if (title) {
+      title.textContent = `${track.title} · ${track.year}`;
+    }
+
+    if (playBtn) {
+      playBtn.textContent = radioState.isPlaying ? "⏸" : "▶";
+      playBtn.setAttribute("aria-label", radioState.isPlaying ? "暫停背景音樂" : "播放背景音樂");
+    }
+
+    if (extLink) {
+      extLink.href = `https://www.youtube.com/watch?v=${track.ytId}`;
+    }
+
+    if (muteBtn) {
+      muteBtn.textContent = radioState.muted || radioState.volume === 0 ? "🔇" : "🔊";
+    }
+
+    if (volSlider && Number(volSlider.value) !== radioState.volume) {
+      volSlider.value = String(radioState.volume);
+    }
+
+    if (mastheadBtn) {
+      mastheadBtn.classList.toggle("is-playing", radioState.isPlaying);
+      mastheadBtn.setAttribute("aria-pressed", String(radioState.isPlaying));
+    }
+
+    if (mastheadLabel) {
+      mastheadLabel.textContent = radioState.isPlaying ? track.title : "BGM";
+    }
+
+    const listEl = document.getElementById("radio-playlist");
+    if (listEl) {
+      listEl.querySelectorAll(".radio-track").forEach((btn, idx) => {
+        const current = idx === radioState.trackIndex;
+        btn.classList.toggle("is-current", current);
+        btn.setAttribute("aria-current", current ? "true" : "false");
+      });
+    }
+  }
+
+  function renderRadioPlaylist() {
+    const listEl = document.getElementById("radio-playlist");
+    if (!listEl || !DATA.soundtrack) return;
+
+    listEl.innerHTML = DATA.soundtrack
+      .map(
+        (t, idx) => `
+        <li>
+          <button
+            type="button"
+            class="radio-track ${idx === radioState.trackIndex ? "is-current" : ""}"
+            data-track-index="${idx}"
+          >
+            <span class="radio-track__left">
+              <span class="radio-track__idx">${String(idx + 1).padStart(2, "0")}</span>
+              <span class="radio-track__name">${escapeHtml(t.title)}</span>
+            </span>
+            <span class="radio-track__year">${escapeHtml(t.year)}</span>
+          </button>
+        </li>`
+      )
+      .join("");
+
+    listEl.querySelectorAll(".radio-track").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-track-index"));
+        selectAndPlayTrack(idx);
+      });
+    });
+  }
+
+  function setRadioExpanded(expanded) {
+    radioState.expanded = Boolean(expanded);
+    const drawer = document.getElementById("radio-drawer");
+    const toggleBtn = document.getElementById("radio-toggle-drawer-btn");
+    if (drawer) drawer.setAttribute("aria-hidden", String(!radioState.expanded));
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-expanded", String(radioState.expanded));
+      toggleBtn.textContent = radioState.expanded ? "收合 ▾" : "歌單 ▴";
+    }
+    updateRadioUI();
+  }
+
+  function switchRadioSource(source) {
+    radioState.source = source;
+    document.querySelectorAll(".radio-source-tab").forEach((tab) => {
+      const active = tab.getAttribute("data-radio-source") === source;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+
+    const ytPane = document.getElementById("radio-pane-youtube");
+    const spPane = document.getElementById("radio-pane-spotify");
+    if (ytPane) ytPane.classList.toggle("radio-pane--hidden", source !== "youtube");
+    if (spPane) spPane.classList.toggle("radio-pane--hidden", source !== "spotify");
+
+    if (source === "spotify") {
+      if (ytPlayer && radioState.ytPlayerReady && radioState.isPlaying) {
+        try {
+          ytPlayer.pauseVideo();
+        } catch {
+          // Ignore pause errors
+        }
+      }
+      if (!radioState.spotifyLoaded) {
+        const wrap = document.getElementById("radio-spotify-wrap");
+        if (wrap && DATA.spotifyArtistId) {
+          wrap.innerHTML = `
+            <iframe
+              title="IVE Official Spotify Player"
+              src="https://open.spotify.com/embed/artist/${encodeURIComponent(DATA.spotifyArtistId)}?utm_source=generator&theme=0"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+            ></iframe>
+          `;
+          radioState.spotifyLoaded = true;
+        }
+      }
+    }
+
+    updateRadioUI();
+  }
+
+  function loadYouTubeApi() {
+    if (window.YT && window.YT.Player) {
+      radioState.ytApiReady = true;
+      return;
+    }
+    if (document.getElementById("yt-iframe-api-script")) return;
+    const tag = document.createElement("script");
+    tag.id = "yt-iframe-api-script";
+    tag.src = "https://www.youtube.com/iframe_api";
+    tag.async = true;
+    document.head.appendChild(tag);
+  }
+
+  function createOrLoadYouTubePlayer(autoplay) {
+    const track = getCurrentTrack();
+    if (!track) return;
+
+    const placeholder = document.getElementById("radio-yt-placeholder");
+    if (placeholder) placeholder.classList.add("is-hidden");
+
+    if (ytPlayer && radioState.ytPlayerReady) {
+      try {
+        ytPlayer.loadVideoById(track.ytId);
+        if (radioState.muted) {
+          ytPlayer.mute();
+        } else {
+          ytPlayer.unMute();
+          ytPlayer.setVolume(radioState.volume);
+        }
+        if (autoplay) ytPlayer.playVideo();
+      } catch {
+        // Fallback if player state is transitioning
+      }
+      return;
+    }
+
+    if (!window.YT || !window.YT.Player) {
+      radioState.pendingPlay = Boolean(autoplay);
+      loadYouTubeApi();
+      updateRadioUI();
+      return;
+    }
+
+    if (ytPlayer) return;
+
+    radioState.pendingPlay = Boolean(autoplay);
+    const origin =
+      window.location && /^https?:/.test(window.location.origin)
+        ? window.location.origin
+        : undefined;
+
+    const playerVars = {
+      autoplay: autoplay ? 1 : 0,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1,
+      controls: 1
+    };
+    if (origin) playerVars.origin = origin;
+
+    ytPlayer = new window.YT.Player("yt-bgm-player", {
+      videoId: track.ytId,
+      playerVars,
+      events: {
+        onReady: (event) => {
+          radioState.ytPlayerReady = true;
+          try {
+            if (radioState.muted) {
+              event.target.mute();
+            } else {
+              event.target.unMute();
+              event.target.setVolume(radioState.volume);
+            }
+            if (radioState.pendingPlay) {
+              event.target.playVideo();
+            }
+          } catch {
+            // Ignore autoplay restriction exceptions
+          }
+          updateRadioUI();
+        },
+        onStateChange: (event) => {
+          if (!window.YT || !window.YT.PlayerState) return;
+          if (event.data === window.YT.PlayerState.PLAYING) {
+            radioState.isPlaying = true;
+            radioState.pendingPlay = false;
+            radioState.consecutiveErrors = 0;
+            updateRadioUI();
+          } else if (event.data === window.YT.PlayerState.PAUSED) {
+            radioState.isPlaying = false;
+            radioState.pendingPlay = false;
+            updateRadioUI();
+          } else if (event.data === window.YT.PlayerState.ENDED) {
+            radioState.isPlaying = false;
+            const nextIdx = (radioState.trackIndex + 1) % DATA.soundtrack.length;
+            selectAndPlayTrack(nextIdx);
+          }
+        },
+        onError: () => {
+          radioState.isPlaying = false;
+          radioState.pendingPlay = false;
+          updateRadioUI();
+          showToast("目前環境受 YouTube 內嵌限制，可切換至「Spotify 官方歌單」或點擊原片聆聽");
+        }
+      }
+    });
+  }
+
+  function selectAndPlayTrack(index) {
+    const list = DATA.soundtrack || [];
+    if (!list.length) return;
+    radioState.trackIndex = ((index % list.length) + list.length) % list.length;
+    saveRadioPrefs();
+
+    if (radioState.source !== "youtube") {
+      switchRadioSource("youtube");
+    }
+
+    radioState.pendingPlay = true;
+    createOrLoadYouTubePlayer(true);
+    updateRadioUI();
+  }
+
+  function playSoundtrackById(trackId, openToast) {
+    const list = DATA.soundtrack || [];
+    const idx = list.findIndex((t) => t.id === trackId);
+    if (idx < 0) return;
+    selectAndPlayTrack(idx);
+    if (openToast) {
+      showToast(`正在播放 IVE 官方歌曲：${list[idx].title}`);
+    }
+  }
+
+  function toggleRadioPlayback() {
+    if (radioState.source === "spotify") {
+      setRadioExpanded(!radioState.expanded);
+      return;
+    }
+
+    if (!ytPlayer || !radioState.ytPlayerReady) {
+      selectAndPlayTrack(radioState.trackIndex);
+      showToast(`開始播放 IVE 官方背景音樂：${getCurrentTrack().title}`);
+      return;
+    }
+
+    try {
+      if (radioState.isPlaying) {
+        ytPlayer.pauseVideo();
+      } else {
+        ytPlayer.playVideo();
+      }
+    } catch {
+      selectAndPlayTrack(radioState.trackIndex);
+    }
+  }
+
+  function initAtelierRadio() {
+    if (!DATA.soundtrack || !DATA.soundtrack.length) return;
+    loadSavedRadioPrefs();
+    renderRadioPlaylist();
+
+    // Register global YouTube API callback
+    const prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevCallback === "function") prevCallback();
+      radioState.ytApiReady = true;
+      if (radioState.pendingPlay && !ytPlayer) {
+        createOrLoadYouTubePlayer(true);
+      }
+    };
+
+    // Preload lightweight YouTube IFrame API script so first click plays immediately
+    loadYouTubeApi();
+
+    const playBtn = document.getElementById("radio-play-btn");
+    const prevBtn = document.getElementById("radio-prev-btn");
+    const nextBtn = document.getElementById("radio-next-btn");
+    const toggleDrawerBtn = document.getElementById("radio-toggle-drawer-btn");
+    const closeDrawerBtn = document.getElementById("radio-close-btn");
+    const muteBtn = document.getElementById("radio-mute-btn");
+    const volSlider = document.getElementById("radio-volume-slider");
+    const mastheadBgmBtn = document.getElementById("masthead-bgm-btn");
+
+    if (playBtn) playBtn.addEventListener("click", toggleRadioPlayback);
+    if (mastheadBgmBtn) mastheadBgmBtn.addEventListener("click", toggleRadioPlayback);
+
+    if (prevBtn) {
+      prevBtn.addEventListener("click", () => {
+        selectAndPlayTrack(radioState.trackIndex - 1);
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        selectAndPlayTrack(radioState.trackIndex + 1);
+      });
+    }
+
+    if (toggleDrawerBtn) {
+      toggleDrawerBtn.addEventListener("click", () => {
+        setRadioExpanded(!radioState.expanded);
+      });
+    }
+
+    if (closeDrawerBtn) {
+      closeDrawerBtn.addEventListener("click", () => setRadioExpanded(false));
+    }
+
+    document.querySelectorAll(".radio-source-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        switchRadioSource(tab.getAttribute("data-radio-source"));
+      });
+    });
+
+    if (muteBtn) {
+      muteBtn.addEventListener("click", () => {
+        radioState.muted = !radioState.muted;
+        if (ytPlayer && radioState.ytPlayerReady) {
+          try {
+            if (radioState.muted) ytPlayer.mute();
+            else {
+              ytPlayer.unMute();
+              ytPlayer.setVolume(radioState.volume);
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        updateRadioUI();
+      });
+    }
+
+    if (volSlider) {
+      volSlider.value = String(radioState.volume);
+      volSlider.addEventListener("input", () => {
+        radioState.volume = Number(volSlider.value);
+        radioState.muted = radioState.volume === 0;
+        saveRadioPrefs();
+        if (ytPlayer && radioState.ytPlayerReady) {
+          try {
+            if (radioState.muted) ytPlayer.mute();
+            else {
+              ytPlayer.unMute();
+              ytPlayer.setVolume(radioState.volume);
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        updateRadioUI();
+      });
+    }
+
+    updateRadioUI();
+  }
+
+  /* --------------------------------------------------------------------------
      Bootstrap
      -------------------------------------------------------------------------- */
 
@@ -1230,6 +1707,7 @@
     initOracle();
     initPassStudio();
     initLettersSection();
+    initAtelierRadio();
     initScrollReveal();
   }
 

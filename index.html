@@ -53,6 +53,16 @@
       </nav>
 
       <div class="masthead__actions">
+        <button
+          type="button"
+          class="btn-bgm-header"
+          id="masthead-bgm-btn"
+          aria-pressed="false"
+          aria-label="播放或暫停 IVE 官方背景音樂"
+        >
+          <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="masthead-bgm-label">BGM</span>
+        </button>
         <button type="button" class="btn-editorial-sm" id="masthead-oracle-btn">
           ✦ 今日靈感籤
         </button>
@@ -652,6 +662,133 @@
       <div class="dossier__body" id="dossier-body"></div>
     </div>
   </div>
+
+  <!-- ATELIER RADIO — Official IVE Soundtrack Floating Dock -->
+  <aside
+    class="atelier-radio"
+    id="atelier-radio"
+    aria-label="ATELIER IVE 官方背景音樂播放器"
+  >
+    <div class="radio-drawer" id="radio-drawer" aria-hidden="true">
+      <div class="radio-drawer__header">
+        <div class="radio-source-tabs" role="tablist" aria-label="音樂來源切換">
+          <button
+            type="button"
+            class="radio-source-tab is-active"
+            data-radio-source="youtube"
+            role="tab"
+            aria-selected="true"
+            id="radio-tab-yt"
+          >
+            YouTube 官方完整曲
+          </button>
+          <button
+            type="button"
+            class="radio-source-tab"
+            data-radio-source="spotify"
+            role="tab"
+            aria-selected="false"
+            id="radio-tab-spotify"
+          >
+            Spotify 官方歌單
+          </button>
+        </div>
+        <button
+          type="button"
+          class="radio-drawer__close"
+          id="radio-close-btn"
+          aria-label="收合播放器面板"
+        >
+          ×
+        </button>
+      </div>
+
+      <!-- YouTube Official Pane -->
+      <div class="radio-pane" id="radio-pane-youtube" role="tabpanel" aria-labelledby="radio-tab-yt">
+        <div class="radio-yt-stage">
+          <div id="yt-bgm-player"></div>
+          <div class="radio-yt-placeholder" id="radio-yt-placeholder">
+            <div class="radio-yt-placeholder__title">ATELIER IVE · OFFICIAL BGM</div>
+            <div class="radio-yt-placeholder__sub">點擊下方 ▶ 立即播放 IVE 官方歌曲</div>
+          </div>
+        </div>
+
+        <div class="radio-controls-row">
+          <div class="radio-volume">
+            <button type="button" class="radio-volume__btn" id="radio-mute-btn" aria-label="靜音切換">
+              🔊
+            </button>
+            <label class="sr-only" for="radio-volume-slider">音量調整</label>
+            <input
+              type="range"
+              id="radio-volume-slider"
+              class="radio-volume__slider"
+              min="0"
+              max="100"
+              value="55"
+            />
+          </div>
+          <a
+            href="https://www.youtube.com/watch?v=Y8JFxS1HlDo"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="radio-ext-link"
+            id="radio-yt-ext-link"
+          >
+            YouTube 原片 ↗
+          </a>
+        </div>
+
+        <ul class="radio-playlist" id="radio-playlist" aria-label="IVE 官方背景音樂歌單"></ul>
+      </div>
+
+      <!-- Spotify Official Artist Pane (lazy-loaded on click) -->
+      <div
+        class="radio-pane radio-pane--hidden"
+        id="radio-pane-spotify"
+        role="tabpanel"
+        aria-labelledby="radio-tab-spotify"
+      >
+        <div class="radio-spotify-wrap" id="radio-spotify-wrap"></div>
+      </div>
+    </div>
+
+    <div class="radio-bar">
+      <div class="radio-bar__left">
+        <div class="radio-vinyl" aria-hidden="true"></div>
+        <div class="radio-meta">
+          <div class="radio-meta__kicker" id="radio-status-kicker">ATELIER RADIO · 點擊播放</div>
+          <div class="radio-meta__title" id="radio-track-title">LOVE DIVE · 2022</div>
+        </div>
+      </div>
+
+      <div class="radio-bar__actions">
+        <button type="button" class="radio-btn" id="radio-prev-btn" aria-label="上一首">
+          ⏮
+        </button>
+        <button
+          type="button"
+          class="radio-btn radio-btn--play"
+          id="radio-play-btn"
+          aria-label="播放背景音樂"
+        >
+          ▶
+        </button>
+        <button type="button" class="radio-btn" id="radio-next-btn" aria-label="下一首">
+          ⏭
+        </button>
+        <button
+          type="button"
+          class="radio-btn radio-btn--list"
+          id="radio-toggle-drawer-btn"
+          aria-expanded="false"
+          aria-controls="radio-drawer"
+        >
+          歌單 ▴
+        </button>
+      </div>
+    </div>
+  </aside>
 
   <!-- Editorial Toast Notification -->
   <div class="toast" id="atelier-toast" role="status" aria-live="polite"></div>

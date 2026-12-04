@@ -235,6 +235,23 @@ window.ATELIER_DATA = {
     }
   ],
 
+  spotifyArtistId: "6RHTUrRF63xao58xh9FXYJ",
+
+  soundtrack: [
+    { id: "love-dive", title: "LOVE DIVE", era: "LOVE DIVE · 2022", year: "2022", ytId: "Y8JFxS1HlDo", eraId: "love-dive" },
+    { id: "i-am", title: "I AM", era: "I've IVE · 2023", year: "2023", ytId: "6ZUIwj3FgUY", eraId: "ive-ive" },
+    { id: "rebel-heart", title: "REBEL HEART", era: "IVE EMPATHY · 2025", year: "2025", ytId: "g36q0ZLvygQ", eraId: "ive-empathy" },
+    { id: "attitude", title: "ATTITUDE", era: "IVE EMPATHY · 2025", year: "2025", ytId: "38xYeot-ciM", eraId: "ive-empathy" },
+    { id: "bang-bang", title: "BANG BANG", era: "REVIVE+ · 2026", year: "2026", ytId: "9qkpcLK422o", eraId: "revive-plus" },
+    { id: "blackhole", title: "BLACKHOLE", era: "REVIVE+ · 2026", year: "2026", ytId: "1Lmy7qwmSMc", eraId: "revive-plus" },
+    { id: "looks-can-kill", title: "Looks Can Kill", era: "Looks Can Kill · 2026", year: "2026", ytId: "rsNhWkC4neE", eraId: "looks-can-kill" },
+    { id: "xoxz", title: "XOXZ", era: "IVE SECRET · 2025", year: "2025", ytId: "8N00ltoUbdY", eraId: "ive-secret" },
+    { id: "heya", title: "HEYA (해야)", era: "IVE SWITCH · 2024", year: "2024", ytId: "07EzMbVH3QE", eraId: "ive-switch" },
+    { id: "either-way", title: "Either Way", era: "I'VE MINE · 2023", year: "2023", ytId: "_Hu4GYtye5U", eraId: "ive-mine" },
+    { id: "after-like", title: "After LIKE", era: "After LIKE · 2022", year: "2022", ytId: "F0B7HDiY-10", eraId: "after-like" },
+    { id: "eleven", title: "ELEVEN", era: "ELEVEN · 2021", year: "2021", ytId: "--FmExEAsM8", eraId: "eleven" }
+  ],
+
   discography: [
     {
       id: "looks-can-kill",
@@ -248,7 +265,8 @@ window.ATELIER_DATA = {
       award: "Billboard 200 首次進榜 (#126) · 連續第 9 張百萬銷量專輯",
       concept:
         "以全新「Girl Hero」概念展開的第五張迷你專輯，承襲 IVE 一貫的自信美學並注入更銳利的電影感與全球製作陣容。Rei 參與同名主打詞作，Gaeul 與 Liz 亦投入〈CRUMBS〉創作，為出道五週年前夕寫下輝煌里程碑。",
-      chord: [261.63, 311.13, 392.0, 466.16, 587.33], // Cm9 chic twilight
+      chord: [261.63, 311.13, 392.0, 466.16, 587.33],
+      featuredTrackId: "looks-can-kill",
       tracks: [
         { name: "Looks Can Kill", titleTrack: true, note: "Rei 參與作詞" },
         { name: "Mirror Mirror", titleTrack: false },
@@ -271,7 +289,8 @@ window.ATELIER_DATA = {
       award: "〈BANG BANG〉達成第六次 PAK · MMA 年度歌曲 · 葛萊美最佳亞洲流行演出提名",
       concept:
         "闊別近三年推出的第二張正規專輯，收錄 12 首作品——前半部以雙主打〈BLACKHOLE〉與〈BANG BANG〉掀起震撼浪潮，後半部更首度完整收錄六位成員親自參與的專屬 Solo 曲，展現六人六色的成熟音樂版圖。",
-      chord: [293.66, 369.99, 440.0, 554.37, 659.25], // Dmaj9 radiant gold
+      chord: [293.66, 369.99, 440.0, 554.37, 659.25],
+      featuredTrackId: "bang-bang",
       tracks: [
         { name: "BLACKHOLE", titleTrack: true },
         { name: "BANG BANG", titleTrack: true, note: "PAK · Wonyoung 參與作詞" },
@@ -300,7 +319,8 @@ window.ATELIER_DATA = {
       award: "「Evil Cupid」神秘雙面美學 · 連續百萬銷量紀錄",
       concept:
         "以「隱藏於優雅表象之下的秘密」為題，在瑰麗與神祕之間游走。主打曲〈XOXZ〉結合迷離節拍與俏皮暗號，搭配〈Wild Bird〉與〈Midnight Kiss〉等六首風格鮮明的作品，雕琢出午夜沙龍般的精緻聽感。",
-      chord: [220.0, 261.63, 329.63, 392.0, 493.88], // Am9 velvet secret
+      chord: [220.0, 261.63, 329.63, 392.0, 493.88],
+      featuredTrackId: "xoxz",
       tracks: [
         { name: "XOXZ", titleTrack: true },
         { name: "Wild Bird", titleTrack: false },
@@ -323,7 +343,8 @@ window.ATELIER_DATA = {
       award: "〈REBEL HEART〉達成 PAK · 音樂節目 11 冠王",
       concept:
         "從「自愛（Narcissism）」昇華至「共鳴（Empathy）」的關鍵轉折。先行曲〈REBEL HEART〉以熱烈搖滾弦樂唱出叛逆而溫暖的同伴情誼，〈ATTITUDE〉更將張員瑛的「Lucky Vicky」正面信念譜成暢快旋律。",
-      chord: [246.94, 311.13, 369.99, 466.16, 554.37], // Bmaj9 soaring empathy
+      chord: [246.94, 311.13, 369.99, 466.16, 554.37],
+      featuredTrackId: "rebel-heart",
       tracks: [
         { name: "REBEL HEART", titleTrack: true, note: "PAK 先行主打" },
         { name: "FLU", titleTrack: false },
@@ -346,7 +367,8 @@ window.ATELIER_DATA = {
       award: "東方神話美學與魔法變身雙概念 · 登上 Lollapalooza 舞台",
       concept:
         "以「切換視角、打開另一扇奇幻之門」為軸心，主打〈HEYA (해야)〉巧妙融合韓國傳統虎與太陽意象，〈Accendio〉則以魔杖詠唱開啟冷豔奇幻篇章；張員瑛獨立填詞的〈Blue Heart〉更是 DIVE 心中經典。",
-      chord: [277.18, 329.63, 415.3, 493.88, 622.25], // C#m9 magical switch
+      chord: [277.18, 329.63, 415.3, 493.88, 622.25],
+      featuredTrackId: "heya",
       tracks: [
         { name: "HEYA (해야)", titleTrack: true },
         { name: "Accendio", titleTrack: true },
@@ -369,7 +391,8 @@ window.ATELIER_DATA = {
       award: "〈Baddie〉達成 PAK · 首張三主打迷你專輯",
       concept:
         "以「他者眼中的我」、「彼此凝視的我」、「自我發掘的我」三重視角展開敘事。從溫柔療癒的〈Either Way〉、午夜少女心事〈Off The Record〉到酷颯滿分的〈Baddie〉，立體呈現 IVE 的多面向靈魂。",
-      chord: [261.63, 329.63, 392.0, 493.88, 587.33], // Cmaj9 introspective
+      chord: [261.63, 329.63, 392.0, 493.88, 587.33],
+      featuredTrackId: "either-way",
       tracks: [
         { name: "Off The Record", titleTrack: true },
         { name: "Baddie", titleTrack: true, note: "PAK" },
@@ -392,7 +415,8 @@ window.ATELIER_DATA = {
       award: "MMA 年度專輯大賞 · 〈Kitsch〉與〈I AM〉雙曲 PAK",
       concept:
         "定義 IVE 黃金時代的首張正規專輯。從氣勢磅礴的開場曲〈Blue Blood〉、振翅高飛的生命頌歌〈I AM〉、個性滿溢的〈Kitsch〉，到獻給 DIVE 的溫柔終章〈Shine With Me〉，每一首皆如高訂禮服般無懈可擊。",
-      chord: [349.23, 440.0, 523.25, 659.25, 783.99], // Fmaj9 luminous sky
+      chord: [349.23, 440.0, 523.25, 659.25, 783.99],
+      featuredTrackId: "i-am",
       tracks: [
         { name: "Blue Blood", titleTrack: false },
         { name: "I AM", titleTrack: true, note: "PAK · 代表作" },
@@ -420,7 +444,8 @@ window.ATELIER_DATA = {
       award: "首張百萬銷量單曲專輯 · 達成 PAK · 音樂節目 14 冠王",
       concept:
         "取樣經典名曲《I Will Survive》華麗弦樂，以絢爛煙火與六色光譜宣告「喜歡之後是什麼？請用行動證明吧」。讓 IVE 躍升為百萬銷量女團，奠定「信聽女團」的傳奇地位。",
-      chord: [261.63, 329.63, 392.0, 440.0, 523.25], // C6 disco brilliance
+      chord: [261.63, 329.63, 392.0, 440.0, 523.25],
+      featuredTrackId: "after-like",
       tracks: [
         { name: "After LIKE", titleTrack: true, note: "PAK · 14 冠王" },
         { name: "My Satisfaction", titleTrack: false }
@@ -439,7 +464,8 @@ window.ATELIER_DATA = {
       award: "MAMA · MMA · GDA · AAA 年度歌曲大賞全制霸",
       concept:
         "「只要有去愛的勇氣，隨時都可以躍入其中。」以現代納西瑟斯與邱比特之箭打造出當代 K-pop 最具代表性的優雅神曲。那句輕聲呢喃的『숨 참고 Love Dive』，成為整個世代的集體記憶。",
-      chord: [220.0, 277.18, 329.63, 415.3, 493.88], // Amaj9 mirror grace
+      chord: [220.0, 277.18, 329.63, 415.3, 493.88],
+      featuredTrackId: "love-dive",
       tracks: [
         { name: "LOVE DIVE", titleTrack: true, note: "2022 年度歌曲大賞" },
         { name: "ROYAL", titleTrack: false, note: "Gaeul · Rei 參與 Rap 作詞" }
@@ -458,7 +484,8 @@ window.ATELIER_DATA = {
       award: "出道僅 7 天奪下首座一位 · 13 冠王奇蹟開局",
       concept:
         "「I HAVE」——將我所擁有的一切，以最迷人的姿態呈現在你面前。六位少女在 2021 年初冬以《ELEVEN》驚豔登場，異國感節奏與極具辨識度的聲線交織，揭開屬於 IVE 與 DIVE 的五年星光序幕。",
-      chord: [293.66, 349.23, 440.0, 523.25, 659.25], // Dm9 debut elegance
+      chord: [293.66, 349.23, 440.0, 523.25, 659.25],
+      featuredTrackId: "eleven",
       tracks: [
         { name: "ELEVEN", titleTrack: true, note: "出道傳奇曲" },
         { name: "Take It", titleTrack: false }

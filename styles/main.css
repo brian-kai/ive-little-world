@@ -2320,6 +2320,7 @@ button {
 
 .colophon__bottom {
   padding-top: 1.6rem;
+  padding-bottom: 3.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2328,6 +2329,510 @@ button {
   font-size: 0.74rem;
   color: var(--ink-muted);
   letter-spacing: 0.06em;
+}
+
+/* ==========================================================================
+   ATELIER RADIO — Floating Official IVE Soundtrack Player
+   ========================================================================== */
+
+.btn-bgm-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.48rem 0.95rem;
+  border: 1px solid var(--hairline-strong);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+  background: var(--paper-alabaster);
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.btn-bgm-header:hover,
+.btn-bgm-header.is-playing {
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border-color: var(--ink-primary);
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.eq-bars span {
+  display: block;
+  width: 2px;
+  height: 4px;
+  background: currentColor;
+  transition: height 180ms ease;
+}
+
+.eq-bars span:nth-child(2) {
+  height: 8px;
+}
+
+.eq-bars span:nth-child(3) {
+  height: 5px;
+}
+
+.is-playing .eq-bars span {
+  background: var(--gold-light);
+  animation: eqPulse 920ms ease-in-out infinite alternate;
+}
+
+.is-playing .eq-bars span:nth-child(2) {
+  animation-delay: 180ms;
+}
+
+.is-playing .eq-bars span:nth-child(3) {
+  animation-delay: 360ms;
+}
+
+@keyframes eqPulse {
+  0% {
+    height: 3px;
+  }
+  100% {
+    height: 11px;
+  }
+}
+
+.atelier-radio {
+  position: fixed;
+  left: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 1080;
+  width: min(392px, calc(100vw - 2rem));
+  color: var(--salon-ink);
+  font-family: var(--font-sans);
+}
+
+/* Expandable Drawer — kept mounted (never display:none) so YouTube audio never suspends */
+.radio-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 0.65rem);
+  max-height: calc(100vh - 172px);
+  overflow-y: auto;
+  background: rgba(22, 19, 17, 0.97);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(207, 177, 127, 0.34);
+  box-shadow: 0 24px 60px rgba(10, 8, 6, 0.45);
+  padding: 0.9rem 1rem;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition: opacity 280ms var(--ease-editorial), transform 280ms var(--ease-editorial), visibility 280ms;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(207, 177, 127, 0.45) rgba(250, 247, 242, 0.04);
+}
+
+.atelier-radio.is-expanded .radio-drawer {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.radio-drawer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--salon-border);
+  margin-bottom: 0.75rem;
+}
+
+.radio-source-tabs {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.radio-source-tab {
+  position: relative;
+  font-size: 0.68rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--salon-muted);
+  padding-bottom: 0.25rem;
+  transition: color var(--transition-fast);
+}
+
+.radio-source-tab.is-active,
+.radio-source-tab:hover {
+  color: var(--salon-ink);
+}
+
+.radio-source-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--gold-light);
+}
+
+.radio-drawer__close {
+  color: var(--salon-muted);
+  font-size: 1.05rem;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--salon-border);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.radio-drawer__close:hover {
+  color: var(--salon-ink);
+  border-color: var(--gold-light);
+}
+
+.radio-pane {
+  display: block;
+}
+
+.radio-pane--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.radio-yt-stage {
+  position: relative;
+  width: 100%;
+  height: 162px;
+  background: #0d0b0a;
+  border: 1px solid var(--salon-border);
+  overflow: hidden;
+  margin-bottom: 0.68rem;
+}
+
+.radio-yt-stage iframe,
+#yt-bgm-player {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.radio-yt-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 1rem;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #2a221d, #120f0d);
+  color: var(--salon-ink);
+}
+
+.radio-yt-placeholder.is-hidden {
+  display: none;
+}
+
+.radio-yt-placeholder__title {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 1.25rem;
+  color: var(--gold-light);
+}
+
+.radio-yt-placeholder__sub {
+  font-size: 0.74rem;
+  color: var(--salon-muted);
+}
+
+.radio-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.55rem;
+  border-bottom: 1px solid var(--salon-border);
+}
+
+.radio-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+}
+
+.radio-volume__btn {
+  font-size: 0.75rem;
+  color: var(--gold-light);
+  min-width: 24px;
+  text-align: left;
+}
+
+.radio-volume__slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 2px;
+  background: rgba(250, 247, 242, 0.25);
+  outline: none;
+}
+
+.radio-volume__slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--gold-light);
+  cursor: pointer;
+}
+
+.radio-volume__slider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: none;
+  background: var(--gold-light);
+  cursor: pointer;
+}
+
+.radio-ext-link {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--salon-muted);
+  white-space: nowrap;
+  transition: color var(--transition-fast);
+}
+
+.radio-ext-link:hover {
+  color: var(--gold-light);
+}
+
+.radio-playlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 152px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(207, 177, 127, 0.45) rgba(250, 247, 242, 0.04);
+}
+
+.radio-playlist::-webkit-scrollbar,
+.radio-drawer::-webkit-scrollbar {
+  width: 5px;
+}
+
+.radio-playlist::-webkit-scrollbar-track,
+.radio-drawer::-webkit-scrollbar-track {
+  background: rgba(250, 247, 242, 0.04);
+}
+
+.radio-playlist::-webkit-scrollbar-thumb,
+.radio-drawer::-webkit-scrollbar-thumb {
+  background: rgba(207, 177, 127, 0.45);
+  border-radius: 2px;
+}
+
+.radio-playlist::-webkit-scrollbar-thumb:hover,
+.radio-drawer::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-light);
+}
+
+.radio-track {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.52rem 0.55rem;
+  border-bottom: 1px solid rgba(250, 247, 242, 0.07);
+  text-align: left;
+  color: var(--salon-muted);
+  font-size: 0.8rem;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.radio-track:hover {
+  background: rgba(250, 247, 242, 0.05);
+  color: var(--salon-ink);
+}
+
+.radio-track.is-current {
+  background: rgba(207, 177, 127, 0.12);
+  color: var(--salon-ink);
+}
+
+.radio-track__left {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.radio-track__idx {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--gold-light);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.radio-track__name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radio-track__year {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  color: var(--salon-muted);
+  flex-shrink: 0;
+}
+
+.radio-spotify-wrap {
+  width: 100%;
+  min-height: 352px;
+  border: 1px solid var(--salon-border);
+  background: #12100f;
+}
+
+.radio-spotify-wrap iframe {
+  width: 100%;
+  height: 352px;
+  border: 0;
+  display: block;
+}
+
+/* Compact Always-Visible Floating Bar */
+.radio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.68rem 0.85rem;
+  background: rgba(22, 19, 17, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(207, 177, 127, 0.38);
+  box-shadow: 0 18px 44px rgba(12, 9, 7, 0.36);
+}
+
+.radio-bar__left {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.radio-vinyl {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background:
+    radial-gradient(circle at center, #141110 0 15%, var(--gold-light) 16% 36%, #141110 38% 100%);
+  border: 1px solid rgba(250, 247, 242, 0.25);
+  animation: spinVinyl 10s linear infinite;
+  animation-play-state: paused;
+}
+
+.atelier-radio.is-playing .radio-vinyl {
+  animation-play-state: running;
+}
+
+.radio-meta {
+  min-width: 0;
+}
+
+.radio-meta__kicker {
+  font-size: 0.56rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  white-space: nowrap;
+}
+
+.radio-meta__title {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1.2;
+  color: var(--salon-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radio-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.radio-btn {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--salon-muted);
+  border: 1px solid transparent;
+  font-size: 0.8rem;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.radio-btn:hover {
+  color: var(--salon-ink);
+  border-color: var(--salon-border);
+}
+
+.radio-btn--play {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--gold-light);
+  color: var(--salon-ink);
+  background: rgba(207, 177, 127, 0.14);
+}
+
+.radio-btn--play:hover,
+.atelier-radio.is-playing .radio-btn--play {
+  background: var(--gold-light);
+  color: var(--salon-bg);
+}
+
+.radio-btn--list {
+  width: auto;
+  padding-inline: 0.55rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  border: 1px solid var(--salon-border);
+  color: var(--salon-ink);
+}
+
+.radio-btn--list:hover {
+  border-color: var(--gold-light);
+  color: var(--gold-light);
 }
 
 /* ==========================================================================
@@ -2369,6 +2874,11 @@ button {
     display: none;
   }
 
+  .btn-bgm-header {
+    padding: 0.4rem 0.65rem;
+    font-size: 0.66rem;
+  }
+
   .menu-toggle {
     display: inline-flex;
   }
@@ -2404,11 +2914,29 @@ button {
     grid-template-columns: 1fr;
   }
 
+  .colophon__bottom {
+    padding-bottom: 5rem;
+  }
+
   .turntable-stage {
     padding-inline: 0.25rem;
   }
 
   .vinyl-disc {
     margin-left: -3.25rem;
+  }
+
+  .atelier-radio {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 0.75rem;
+    width: auto;
+  }
+
+  .toast {
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: 5.2rem;
+    text-align: center;
   }
 }
