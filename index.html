@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ATELIER IVE — 優雅雜誌風 IVE 五週年典藏小天地</title>
   <meta
     name="description"
@@ -43,6 +43,7 @@
   <link rel="stylesheet" href="./styles/stage-gallery.css" />
   <link rel="stylesheet" href="./styles/soul-quiz.css" />
   <link rel="stylesheet" href="./styles/letters-wall.css" />
+  <link rel="stylesheet" href="./styles/mobile-ux.css" />
 </head>
 <body>
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -51,7 +52,7 @@
   <div class="folio-bar">
     <div class="container folio-bar__inner">
       <span>ISSUE NO. 05 — 5TH ANNIVERSARY COLLECTOR'S EDITION</span>
-      <span>EST. 2021.12.01 · SEOUL / PARIS EDITORIAL ARCHIVE</span>
+      <span class="folio-bar__meta-desktop">EST. 2021.12.01 · SEOUL / PARIS EDITORIAL ARCHIVE</span>
       <span class="folio-bar__counter" id="debut-day-counter">D+1830 WITH DIVE</span>
     </div>
   </div>
@@ -101,7 +102,7 @@
     <div class="masthead__progress" id="reading-progress" aria-hidden="true"></div>
 
     <!-- Mobile Navigation Drawer -->
-    <nav class="mobile-nav" id="mobile-nav" aria-label="行動版選單">
+    <nav class="mobile-nav" id="mobile-nav" aria-label="行動版選單" aria-hidden="true">
       <ul class="mobile-nav__list">
         <li><a href="#cover" class="mobile-nav__link"><span>封面特集</span><span>Cover Story</span></a></li>
         <li><a href="#muses" class="mobile-nav__link"><span>六位繆思</span><span>Les Six Muses</span></a></li>
@@ -110,8 +111,17 @@
         <li><a href="#stage-gallery" class="mobile-nav__link"><span>舞台畫廊</span><span>La Galerie</span></a></li>
         <li><a href="#sanctuary" class="mobile-nav__link"><span>DIVE 手札</span><span>Le Sanctuaire</span></a></li>
       </ul>
+      <div class="mobile-nav__actions">
+        <button type="button" class="btn-primary mobile-nav__action-btn" id="mobile-nav-oracle-btn">
+          ✦ 抽取今日靈感籤
+        </button>
+        <button type="button" class="btn-outline mobile-nav__action-btn" id="mobile-nav-quiz-btn">
+          ◎ 靈魂專輯測驗
+        </button>
+      </div>
     </nav>
   </header>
+  <div class="mobile-nav-backdrop" id="mobile-nav-backdrop" aria-hidden="true"></div>
 
   <main id="main-content">
     <!-- ====================================================================
@@ -930,6 +940,17 @@
     </div>
   </aside>
 
+  <!-- Floating Mobile Back-to-Top Pill -->
+  <button
+    type="button"
+    class="mobile-back-to-top"
+    id="mobile-back-to-top"
+    aria-label="回到頁面頂端"
+    hidden
+  >
+    ↑ TOP
+  </button>
+
   <!-- Editorial Toast Notification -->
   <div class="toast" id="atelier-toast" role="status" aria-live="polite"></div>
 
@@ -940,5 +961,6 @@
   <script src="./scripts/stage-gallery.js"></script>
   <script src="./scripts/soul-quiz.js"></script>
   <script src="./scripts/letters-client.js"></script>
+  <script src="./scripts/mobile-ux.js"></script>
 </body>
 </html>

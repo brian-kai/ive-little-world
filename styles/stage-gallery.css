@@ -800,11 +800,73 @@
   }
 
   .stage-gallery__tabs {
-    gap: 0.45rem 1rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+    width: 100%;
+    max-width: 100%;
+    gap: 0.45rem 1.1rem;
+    padding-bottom: 0.25rem;
+  }
+
+  .stage-gallery__tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stage-filter-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    scroll-snap-align: center;
+  }
+
+  .stage-saved-toggle {
+    min-height: 44px;
   }
 
   .stage-gallery__grid {
     grid-template-columns: 1fr;
+  }
+
+  .stage-card__open-btn,
+  .stage-card__save-btn {
+    min-height: 44px;
+    padding-inline: 0.85rem;
+  }
+
+  .stage-playbill {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    max-height: 92dvh;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    border-radius: 14px 14px 0 0;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .stage-playbill__close {
+    position: sticky;
+    top: 0.75rem;
+    align-self: flex-end;
+    margin: 0.75rem 0.75rem -3.5rem auto;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    z-index: 25;
+    box-shadow: 0 6px 18px rgba(14, 11, 9, 0.24);
+  }
+
+  .stage-playbill__plate-code {
+    padding-right: 3.5rem;
   }
 
   .stage-playbill__visual,
@@ -821,11 +883,23 @@
     width: 100%;
     justify-content: flex-start;
   }
+
+  #stage-modal-play-btn,
+  #stage-modal-save-btn,
+  #stage-modal-prev-btn,
+  #stage-modal-next-btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 480px) {
   .stage-metric {
     padding: 1rem 0.85rem;
+  }
+
+  .stage-saved-toggle {
+    width: 100%;
+    justify-content: center;
   }
 
   .stage-card__plate {
@@ -842,9 +916,37 @@
     padding: 1.15rem;
   }
 
-  #stage-modal-play-btn,
-  #stage-modal-save-btn {
+  .stage-playbill__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
+    gap: 0.55rem;
+  }
+
+  #stage-modal-play-btn,
+  #stage-modal-save-btn,
+  #stage-modal-prev-btn,
+  #stage-modal-next-btn {
+    width: 100%;
+  }
+}
+
+@media (hover: none) {
+  .stage-card:hover,
+  .stage-card:hover .stage-card__svg svg,
+  #stage-modal-play-btn:hover {
+    transform: none;
+  }
+
+  .stage-card:hover {
+    box-shadow: none;
+  }
+
+  .stage-card__open-btn:active,
+  .stage-card__save-btn:active,
+  .stage-saved-toggle:active {
+    transform: scale(0.99);
+    opacity: 0.92;
   }
 }
 

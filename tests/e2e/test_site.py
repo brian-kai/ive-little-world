@@ -59,7 +59,7 @@ def extract_canonical_muse(text: str) -> tuple[str, str]:
 
 def assert_no_horizontal_overflow(page, label: str) -> None:
     scroll_width, inner_width = page.evaluate(
-        "() => [document.documentElement.scrollWidth, window.innerWidth]"
+        "() => [Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0), window.innerWidth]"
     )
     assert (
         scroll_width <= inner_width + 1
@@ -661,6 +661,176 @@ def main() -> int:
             assert_no_horizontal_overflow(page, "Mobile 390x844 (Quiz Result)")
             log_pass("Responsive check passed on mobile (390x844)")
 
+            # ------------------------------------------------------------------
+            # E. Dedicated Touch-Enabled Mobile UI/UX Suite (390x844 & 375x667)
+            # ------------------------------------------------------------------
+            mobile_ctx = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                has_touch=True,
+                is_mobile=True,
+            )
+            page_m = mobile_ctx.new_page()
+            attach_network_and_error_guards(
+                page_m,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+            page_m.goto(base_url, wait_until="load")
+
+            # 1. Compact single-line folio bar & >= 44x44px menu toggle
+            expect(page_m.locator(".folio-bar__meta-desktop")).not_to_be_visible()
+            folio_box = page_m.locator(".folio-bar").bounding_box()
+            assert folio_box and folio_box["height"] <= 44, f"Expected single-line folio bar, got {folio_box}"
+            toggle_box = page_m.locator("#mobile-menu-toggle").bounding_box()
+            assert (
+                toggle_box and toggle_box["width"] >= 44 and toggle_box["height"] >= 44
+            ), f"Expected #mobile-menu-toggle >= 44x44, got {toggle_box}"
+            log_pass("Mobile folio bar is single-line and #mobile-menu-toggle is >= 44x44")
+
+            # 2. Mobile drawer, backdrop, scroll lock, Escape, backdrop tap, & quick actions
+            page_m.locator("#mobile-menu-toggle").click()
+            expect(page_m.locator("#mobile-nav")).to_have_class(re.compile(r"\bis-open\b"))
+            expect(page_m.locator("#mobile-nav-backdrop")).to_have_class(re.compile(r"\bis-open\b"))
+            assert page_m.evaluate("() => document.body.style.overflow") == "hidden"
+
+            page_m.keyboard.press("Escape")
+            expect(page_m.locator("#mobile-nav")).not_to_have_class(re.compile(r"\bis-open\b"))
+            assert page_m.evaluate("() => document.body.style.overflow") == ""
+
+            page_m.locator("#mobile-menu-toggle").click()
+            expect(page_m.locator("#mobile-nav")).to_have_class(re.compile(r"\bis-open\b"))
+            page_m.locator("#mobile-nav-backdrop").click(position={"x": 20, "y": 760})
+            expect(page_m.locator("#mobile-nav")).not_to_have_class(re.compile(r"\bis-open\b"))
+
+            page_m.locator("#mobile-menu-toggle").click()
+            page_m.locator("#mobile-nav-quiz-btn").click()
+            expect(page_m.locator("#mobile-nav")).not_to_have_class(re.compile(r"\bis-open\b"))
+            expect(page_m.locator("#tab-quiz")).to_have_attribute("aria-selected", "true")
+            log_pass("Mobile drawer, backdrop, Escape close, and #mobile-nav-quiz-btn shortcut verified")
+
+            # 3. Member Dossier bottom-sheet sticky close & horizontal touch swipe
+            page_m.locator("#muses").scroll_into_view_if_needed()
+            page_m.locator("#muses .muse-card").first.click()
+            expect(page_m.locator("#member-modal")).to_have_class(re.compile(r"\bis-open\b"))
+            first_member = page_m.locator("#dossier-title").inner_text().strip()
+            page_m.locator("#member-modal .dossier").evaluate("el => { el.scrollTop = 300; }")
+            dossier_close_box = page_m.locator("#dossier-close-btn").bounding_box()
+            assert (
+                dossier_close_box
+                and dossier_close_box["width"] >= 44
+                and dossier_close_box["height"] >= 44
+                and 0 <= dossier_close_box["y"] <= 844
+            ), f"Expected sticky visible >=44x44 #dossier-close-btn, got {dossier_close_box}"
+
+            page_m.evaluate(
+                """() => {
+                    const el = document.querySelector('#member-modal .dossier');
+                    const t1 = new Touch({ identifier: 1, target: el, clientX: 300, clientY: 360 });
+                    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t1], targetTouches: [t1], changedTouches: [t1] }));
+                }"""
+            )
+            page_m.wait_for_timeout(80)
+            page_m.evaluate(
+                """() => {
+                    const el = document.querySelector('#member-modal .dossier');
+                    const t2 = new Touch({ identifier: 1, target: el, clientX: 100, clientY: 364 });
+                    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [t2] }));
+                }"""
+            )
+            expect(page_m.locator("#dossier-title")).not_to_have_text(first_member)
+            page_m.locator("#dossier-close-btn").click()
+            expect(page_m.locator("#member-modal")).to_have_attribute("aria-hidden", "true")
+            log_pass("Mobile Member Dossier sticky close button and touch swipe verified")
+
+            # 4. Stage Playbill bottom-sheet sticky close & horizontal touch swipe
+            page_m.locator("#stage-gallery").scroll_into_view_if_needed()
+            page_m.locator("#stage-gallery .stage-card").first.locator(".stage-card__open-btn").click()
+            expect(page_m.locator("#stage-modal")).to_have_class(re.compile(r"\bis-open\b"))
+            first_stage = page_m.locator("#stage-modal-title").inner_text().strip()
+            page_m.locator("#stage-modal .stage-playbill").evaluate("el => { el.scrollTop = 300; }")
+            stage_close_box = page_m.locator("#stage-modal-close-btn").bounding_box()
+            assert (
+                stage_close_box
+                and stage_close_box["width"] >= 44
+                and stage_close_box["height"] >= 44
+                and 0 <= stage_close_box["y"] <= 844
+            ), f"Expected sticky visible >=44x44 #stage-modal-close-btn, got {stage_close_box}"
+
+            page_m.evaluate(
+                """() => {
+                    const el = document.querySelector('#stage-modal .stage-playbill');
+                    const t1 = new Touch({ identifier: 2, target: el, clientX: 300, clientY: 360 });
+                    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t1], targetTouches: [t1], changedTouches: [t1] }));
+                }"""
+            )
+            page_m.wait_for_timeout(80)
+            page_m.evaluate(
+                """() => {
+                    const el = document.querySelector('#stage-modal .stage-playbill');
+                    const t2 = new Touch({ identifier: 2, target: el, clientX: 110, clientY: 365 });
+                    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [t2] }));
+                }"""
+            )
+            expect(page_m.locator("#stage-modal-title")).not_to_have_text(first_stage)
+            page_m.locator("#stage-modal-close-btn").click()
+            expect(page_m.locator("#stage-modal")).to_have_attribute("aria-hidden", "true")
+            log_pass("Mobile Stage Playbill sticky close button and touch swipe verified")
+
+            # 5. Horizontal single-row Sanctuary tab strip, DIVE Pass preview-first & 16px anti-zoom inputs
+            page_m.locator("#sanctuary").scroll_into_view_if_needed()
+            tab_ys = page_m.evaluate(
+                """() => Array.from(document.querySelectorAll('.sanctuary__nav .sanctuary-tab')).map(el => el.getBoundingClientRect().y)"""
+            )
+            assert len(tab_ys) == 4 and max(tab_ys) - min(tab_ys) <= 2, f"Expected single-row sanctuary tabs, got y={tab_ys}"
+
+            page_m.locator("#tab-pass").click()
+            pass_preview_box = page_m.locator("#dive-pass-preview").bounding_box()
+            pass_form_box = page_m.locator("#pass-form").bounding_box()
+            assert (
+                pass_preview_box and pass_form_box and pass_preview_box["y"] < pass_form_box["y"]
+            ), f"Expected #dive-pass-preview above #pass-form on mobile: preview={pass_preview_box}, form={pass_form_box}"
+
+            pass_input_font = page_m.evaluate(
+                "() => parseFloat(getComputedStyle(document.getElementById('pass-name-input')).fontSize)"
+            )
+            assert pass_input_font >= 16, f"Expected #pass-name-input fontSize >= 16px, got {pass_input_font}"
+
+            page_m.locator("#tab-letters").click()
+            expect(page_m.locator("#letters-wall-grid")).to_be_visible()
+            letters_fonts = page_m.evaluate(
+                """() => ['letter-author-input', 'letter-body-input', 'letter-filter-select'].map(id => parseFloat(getComputedStyle(document.getElementById(id)).fontSize))"""
+            )
+            assert all(sz >= 16 for sz in letters_fonts), f"Expected >= 16px anti-zoom font sizes, got {letters_fonts}"
+            log_pass("Mobile single-row Sanctuary tabs, preview-first DIVE Pass, and >=16px inputs verified")
+
+            # 6. Mobile ATELIER RADIO dock & Back-to-Top pill
+            radio_box = page_m.locator("#atelier-radio").bounding_box()
+            assert radio_box and radio_box["x"] >= 0 and radio_box["x"] + radio_box["width"] <= 391, f"Radio overflowed 390px viewport: {radio_box}"
+            page_m.locator("#radio-toggle-drawer-btn").click()
+            expect(page_m.locator("#atelier-radio")).to_have_class(re.compile(r"\bis-expanded\b"))
+            page_m.keyboard.press("Escape")
+            expect(page_m.locator("#atelier-radio")).not_to_have_class(re.compile(r"\bis-expanded\b"))
+
+            expect(page_m.locator("#mobile-back-to-top")).to_be_visible()
+            page_m.locator("#mobile-back-to-top").click()
+            page_m.wait_for_function("() => window.scrollY < 100", timeout=5000)
+            log_pass("Mobile ATELIER RADIO dock Escape close and #mobile-back-to-top verified")
+
+            # 7. Full-page section overflow audit at 390x844 & 375x667
+            for vp_w, vp_h in [(390, 844), (375, 667)]:
+                page_m.set_viewport_size({"width": vp_w, "height": vp_h})
+                page_m.wait_for_timeout(120)
+                for sec_sel in ["#cover", ".preface", "#muses", "#salon", "#chronicle", "#stage-gallery", "#sanctuary", ".colophon"]:
+                    page_m.locator(sec_sel).scroll_into_view_if_needed()
+                    assert_no_horizontal_overflow(page_m, f"Mobile {vp_w}x{vp_h} ({sec_sel})")
+                for tab_id in ["#tab-oracle", "#tab-pass", "#tab-letters", "#tab-quiz"]:
+                    page_m.locator(tab_id).click()
+                    assert_no_horizontal_overflow(page_m, f"Mobile {vp_w}x{vp_h} ({tab_id})")
+            log_pass("Full-page zero horizontal overflow verified on 390x844 and 375x667")
+
+            mobile_ctx.close()
             browser.close()
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"
