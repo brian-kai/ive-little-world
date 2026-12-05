@@ -220,22 +220,6 @@
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
 
-    // Mobile Menu
-    const toggle = document.getElementById("mobile-menu-toggle");
-    const mobileNav = document.getElementById("mobile-nav");
-    if (toggle && mobileNav) {
-      toggle.addEventListener("click", () => {
-        const isOpen = mobileNav.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(isOpen));
-      });
-      mobileNav.querySelectorAll("a").forEach((anchor) => {
-        anchor.addEventListener("click", () => {
-          mobileNav.classList.remove("is-open");
-          toggle.setAttribute("aria-expanded", "false");
-        });
-      });
-    }
-
     // Masthead Quick Oracle CTA
     const quickOracleBtn = document.getElementById("masthead-oracle-btn");
     const heroOracleBtn = document.getElementById("hero-oracle-btn");
@@ -738,10 +722,12 @@
 
   function switchSanctuaryTab(tabName) {
     state.activeSanctuaryTab = tabName;
+    let activeBtn = null;
     document.querySelectorAll(".sanctuary-tab").forEach((btn) => {
       const active = btn.getAttribute("data-sanctuary-tab") === tabName;
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-selected", String(active));
+      if (active) activeBtn = btn;
     });
     document.querySelectorAll(".sanctuary-panel").forEach((panel) => {
       panel.classList.toggle(
@@ -749,6 +735,22 @@
         panel.getAttribute("data-sanctuary-panel") === tabName
       );
     });
+    if (
+      activeBtn &&
+      typeof window !== "undefined" &&
+      window.innerWidth <= 768 &&
+      typeof activeBtn.scrollIntoView === "function"
+    ) {
+      try {
+        activeBtn.scrollIntoView({
+          behavior: "auto",
+          inline: "center",
+          block: "nearest"
+        });
+      } catch {
+        // Ignore legacy browser scrollIntoView option errors
+      }
+    }
   }
 
   function initSanctuaryTabs() {
@@ -1086,18 +1088,6 @@
 
   function initScrollReveal() {
     observeRevealElements(document);
-
-    // Also ensure mobile menu closes cleanly on resize to desktop
-    window.addEventListener("resize", () => {
-      if (window.innerWidth > 768) {
-        const mobileNav = document.getElementById("mobile-nav");
-        const toggle = document.getElementById("mobile-menu-toggle");
-        if (mobileNav && mobileNav.classList.contains("is-open")) {
-          mobileNav.classList.remove("is-open");
-          if (toggle) toggle.setAttribute("aria-expanded", "false");
-        }
-      }
-    });
   }
 
   /* --------------------------------------------------------------------------
@@ -1649,6 +1639,8 @@
     escapeHtml,
     playSoundtrackById,
     switchSanctuaryTab,
+    drawOracleCard,
+    setRadioExpanded,
     selectEraById,
     applyQuizResultToPass,
     observeRevealElements

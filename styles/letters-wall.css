@@ -372,10 +372,32 @@
     flex: 1 1 140px;
     min-width: 0;
     width: 100%;
+    font-size: 16px;
+    min-height: 44px;
   }
 
   .letters-refresh-btn {
     flex: 0 0 auto;
+    min-height: 44px;
+  }
+
+  .letter-note__actions {
+    gap: 0.5rem;
+  }
+
+  .heart-btn {
+    min-height: 40px;
+    min-width: 54px;
+    padding: 0.35rem 0.7rem;
+    justify-content: center;
+  }
+
+  .delete-note-btn {
+    min-height: 40px;
+    padding: 0.35rem 0.65rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
 }
 
@@ -389,6 +411,12 @@
   .letters-refresh-btn,
   #letters-load-more-btn {
     flex: 1 1 100%;
+    width: 100%;
+  }
+
+  #letter-submit-btn,
+  #letters-load-more-btn {
+    min-height: 46px;
     width: 100%;
   }
 }
