@@ -1,7 +1,10 @@
 "use strict";
 
 const { createFileStore } = require("./store-file");
-const { createPostgresStore } = require("./store-postgres");
+const {
+  createPostgresStore,
+  resolvePostgresEnvConnectionString
+} = require("./store-postgres");
 
 let testingStore = null;
 let cachedStore = null;
@@ -12,8 +15,7 @@ function getStore() {
     return testingStore;
   }
 
-  const connectionString =
-    process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
+  const connectionString = resolvePostgresEnvConnectionString(process.env);
   const filePath = process.env.ATELIER_DATA_FILE || "";
   const nextKey = connectionString
     ? `pg:${connectionString}`
@@ -45,6 +47,7 @@ module.exports = {
   getStore,
   createFileStore,
   createPostgresStore,
+  resolvePostgresEnvConnectionString,
   setStoreForTesting,
   resetStore
 };

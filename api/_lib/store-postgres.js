@@ -1,12 +1,77 @@
 "use strict";
 
 const crypto = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
 const { Pool } = require("pg");
 const { RECIPIENTS, RECIPIENT_MAP, SEED_LETTERS, LIMITS } = require("./constants");
 const { createHttpError } = require("./http");
 const { formatDisplayDate } = require("./validation");
+
+const POSTGRES_ENV_KEYS = Object.freeze([
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "POSTGRES_PRISMA_URL",
+  "DATABASE_URL_UNPOOLED",
+  "POSTGRES_URL_NON_POOLING"
+]);
+
+const SCHEMA_STATEMENTS = Object.freeze([
+  `CREATE TABLE IF NOT EXISTS letters (
+    id TEXT PRIMARY KEY,
+    recipient_to TEXT NOT NULL,
+    to_label TEXT NOT NULL,
+    author TEXT NOT NULL,
+    display_date TEXT NOT NULL,
+    body TEXT NOT NULL,
+    author_hash TEXT,
+    hearts INTEGER NOT NULL DEFAULT 1,
+    is_seed BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
+  `CREATE TABLE IF NOT EXISTS letter_likes (
+    letter_id TEXT NOT NULL REFERENCES letters(id) ON DELETE CASCADE,
+    voter_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (letter_id, voter_hash)
+  )`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    rate_key TEXT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL,
+    count INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (rate_key, window_start)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_letters_created_at
+    ON letters (created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_letters_hearts_created
+    ON letters (hearts DESC, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_letters_recipient_created
+    ON letters (recipient_to, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_letters_author_created
+    ON letters (author_hash, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_rate_limits_window_start
+    ON rate_limits (window_start)`
+]);
+
+function sanitizeConnectionString(raw) {
+  if (typeof raw !== "string") return "";
+  let cleaned = raw.trim();
+  if (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
+      (cleaned.startsWith("'") && cleaned.endsWith("'")))
+  ) {
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+  return cleaned;
+}
+
+function resolvePostgresEnvConnectionString(env = process.env) {
+  if (!env || typeof env !== "object") return "";
+  for (const key of POSTGRES_ENV_KEYS) {
+    const val = sanitizeConnectionString(env[key]);
+    if (val) return val;
+  }
+  return "";
+}
 
 function createEmptyCounts() {
   const counts = { all: 0 };
@@ -20,8 +85,9 @@ function resolveSslConfig(connectionString) {
   if (process.env.PGSSLMODE === "disable") {
     return false;
   }
+  const cleaned = sanitizeConnectionString(connectionString);
   try {
-    const parsed = new URL(connectionString);
+    const parsed = new URL(cleaned);
     const host = (parsed.hostname || "").toLowerCase();
     const sslMode = (parsed.searchParams.get("sslmode") || "").toLowerCase();
     if (
@@ -32,10 +98,13 @@ function resolveSslConfig(connectionString) {
     ) {
       return false;
     }
+    if (sslMode === "verify-full") {
+      return { rejectUnauthorized: true };
+    }
   } catch {
     if (
-      typeof connectionString === "string" &&
-      (connectionString.includes("localhost") || connectionString.includes("127.0.0.1"))
+      cleaned &&
+      (cleaned.includes("localhost") || cleaned.includes("127.0.0.1"))
     ) {
       return false;
     }
@@ -43,21 +112,41 @@ function resolveSslConfig(connectionString) {
   return { rejectUnauthorized: false };
 }
 
+function buildPoolConfig(connectionString) {
+  const cleaned = sanitizeConnectionString(connectionString);
+  const ssl = resolveSslConfig(cleaned);
+  let normalizedUrl = cleaned;
+
+  if (ssl && typeof ssl === "object" && ssl.rejectUnauthorized === false) {
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.searchParams.has("sslmode")) {
+        parsed.searchParams.delete("sslmode");
+        normalizedUrl = parsed.toString();
+      }
+    } catch {
+      normalizedUrl = cleaned;
+    }
+  }
+
+  return {
+    connectionString: normalizedUrl,
+    max: 5,
+    idleTimeoutMillis: 10000,
+    connectionTimeoutMillis: 8000,
+    ssl
+  };
+}
+
 function getOrCreatePool(connectionString) {
   if (!globalThis.__atelierPgPools) {
     globalThis.__atelierPgPools = new Map();
   }
-  const ssl = resolveSslConfig(connectionString);
-  const cacheKey = `${connectionString}|${ssl ? "ssl" : "nossl"}`;
+  const poolConfig = buildPoolConfig(connectionString);
+  const cacheKey = `${poolConfig.connectionString}|${JSON.stringify(poolConfig.ssl)}`;
   let pool = globalThis.__atelierPgPools.get(cacheKey);
   if (!pool) {
-    pool = new Pool({
-      connectionString,
-      max: 5,
-      idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 8000,
-      ssl
-    });
+    pool = new Pool(poolConfig);
     pool.on("error", (err) => {
       console.error("[atelier-pg] unexpected pool error:", err.message);
     });
@@ -68,10 +157,8 @@ function getOrCreatePool(connectionString) {
 
 function createPostgresStore(options = {}) {
   const connectionString =
-    options.connectionString ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    "";
+    sanitizeConnectionString(options.connectionString || "") ||
+    resolvePostgresEnvConnectionString(process.env);
 
   if (!options.pool && !connectionString) {
     throw new Error("Missing DATABASE_URL or POSTGRES_URL for Postgres store");
@@ -79,13 +166,13 @@ function createPostgresStore(options = {}) {
 
   const pool = options.pool || getOrCreatePool(connectionString);
   const getNowMs = typeof options.now === "function" ? options.now : () => Date.now();
-  const schemaPath = path.join(__dirname, "schema.sql");
 
   let initPromise = null;
 
   async function runInit() {
-    const schemaSql = fs.readFileSync(schemaPath, "utf8");
-    await pool.query(schemaSql);
+    for (const stmt of SCHEMA_STATEMENTS) {
+      await pool.query(stmt);
+    }
 
     for (const seed of SEED_LETTERS) {
       await pool.query(
@@ -468,5 +555,9 @@ function createPostgresStore(options = {}) {
 
 module.exports = {
   createPostgresStore,
-  resolveSslConfig
+  resolveSslConfig,
+  sanitizeConnectionString,
+  resolvePostgresEnvConnectionString,
+  buildPoolConfig,
+  SCHEMA_STATEMENTS
 };
