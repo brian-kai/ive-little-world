@@ -3,19 +3,21 @@
 
 from __future__ import annotations
 
-import functools
-import http.server
+import os
 import pathlib
 import re
-import socketserver
+import shutil
+import subprocess
 import sys
-import threading
+import tempfile
+import time
 from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME_PATH = "/usr/bin/google-chrome"
+DEV_SERVER_SCRIPT = REPO_ROOT / "scripts" / "dev-server.mjs"
 
 KNOWN_ERA_TITLES = [
     "LOVE DIVE",
@@ -34,29 +36,6 @@ KNOWN_MUSE_TOKENS = [
     ("LIZ", "金志垣"),
     ("LEESEO", "李賢瑞"),
 ]
-
-
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    extensions_map = {
-        **http.server.SimpleHTTPRequestHandler.extensions_map,
-        ".mjs": "application/javascript",
-        ".js": "application/javascript",
-        ".css": "text/css",
-        ".svg": "image/svg+xml",
-        ".woff2": "font/woff2",
-    }
-
-    def end_headers(self) -> None:
-        self.send_header("Cache-Control", "no-store")
-        super().end_headers()
-
-    def log_message(self, format: str, *args: object) -> None:
-        return
-
-
-class ReusableThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
 
 
 def log_pass(step: str) -> None:
@@ -85,6 +64,110 @@ def assert_no_horizontal_overflow(page, label: str) -> None:
     assert (
         scroll_width <= inner_width + 1
     ), f"{label}: horizontal overflow detected (scrollWidth={scroll_width}, innerWidth={inner_width})"
+
+
+def attach_network_and_error_guards(
+    page,
+    page_errors: list[str],
+    console_errors: list[str],
+    failed_requests: list[str],
+    bad_local_responses: list[str],
+) -> None:
+    def handle_route(route) -> None:
+        req = route.request
+        parsed = urlparse(req.url)
+        if parsed.scheme in ("data", "blob"):
+            route.continue_()
+            return
+        if parsed.hostname in ("127.0.0.1", "localhost"):
+            route.continue_()
+            return
+
+        rtype = req.resource_type
+        if rtype == "script":
+            route.fulfill(
+                status=200,
+                content_type="application/javascript",
+                body="/* external script stubbed */\n",
+            )
+        elif rtype == "stylesheet":
+            route.fulfill(
+                status=200,
+                content_type="text/css",
+                body="/* external stylesheet stubbed */\n",
+            )
+        elif rtype == "document":
+            route.fulfill(
+                status=200,
+                content_type="text/html",
+                body="<!doctype html><html><body></body></html>",
+            )
+        elif rtype == "image":
+            route.fulfill(
+                status=200,
+                content_type="image/svg+xml",
+                body="<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>",
+            )
+        else:
+            route.fulfill(status=200, content_type="text/plain", body="")
+
+    page.route("**/*", handle_route)
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.on(
+        "console",
+        lambda msg: console_errors.append(msg.text)
+        if msg.type == "error"
+        else None,
+    )
+    page.on(
+        "requestfailed",
+        lambda req: failed_requests.append(f"{req.url} ({req.failure})"),
+    )
+
+    def on_response(resp) -> None:
+        parsed = urlparse(resp.url)
+        if parsed.hostname in ("127.0.0.1", "localhost") and not (
+            200 <= resp.status < 300
+        ):
+            bad_local_responses.append(f"{resp.status} {resp.url}")
+
+    page.on("response", on_response)
+
+
+def start_dev_server(data_file: pathlib.Path) -> tuple[subprocess.Popen[str], str]:
+    env = {
+        **os.environ,
+        "PORT": "0",
+        "ATELIER_DATA_FILE": str(data_file),
+        "ATELIER_RATE_LIMIT_POST_MAX": "20",
+    }
+    proc = subprocess.Popen(
+        ["node", str(DEV_SERVER_SCRIPT)],
+        cwd=str(REPO_ROOT),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    assert proc.stdout is not None
+    deadline = time.monotonic() + 10.0
+    captured_lines: list[str] = []
+    while time.monotonic() < deadline:
+        line = proc.stdout.readline()
+        if not line:
+            if proc.poll() is not None:
+                break
+            time.sleep(0.05)
+            continue
+        captured_lines.append(line.strip())
+        m = re.search(r"(http://127\.0\.0\.1:\d+)", line)
+        if m:
+            return proc, m.group(1)
+
+    proc.terminate()
+    raise RuntimeError(
+        f"Timed out waiting for dev-server startup. Output: {captured_lines!r}"
+    )
 
 
 def verify_visible_local_images(page) -> int:
@@ -146,12 +229,10 @@ def verify_visible_local_images(page) -> int:
 
 
 def main() -> int:
-    handler = functools.partial(QuietHandler, directory=str(REPO_ROOT))
-    server = ReusableThreadingHTTPServer(("127.0.0.1", 0), handler)
-    port = server.server_address[1]
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    base_url = f"http://127.0.0.1:{port}/index.html"
+    tmpdir = pathlib.Path(tempfile.mkdtemp(prefix="atelier-e2e-"))
+    data_file = tmpdir / "letters.json"
+    server_proc, origin_url = start_dev_server(data_file)
+    base_url = f"{origin_url}/"
 
     page_errors: list[str] = []
     console_errors: list[str] = []
@@ -170,66 +251,13 @@ def main() -> int:
                 accept_downloads=True,
             )
             page = context.new_page()
-
-            def handle_route(route) -> None:
-                req = route.request
-                parsed = urlparse(req.url)
-                if parsed.scheme in ("data", "blob"):
-                    route.continue_()
-                    return
-                if parsed.hostname in ("127.0.0.1", "localhost"):
-                    route.continue_()
-                    return
-
-                rtype = req.resource_type
-                if rtype == "script":
-                    route.fulfill(
-                        status=200,
-                        content_type="application/javascript",
-                        body="/* external script stubbed */\n",
-                    )
-                elif rtype == "stylesheet":
-                    route.fulfill(
-                        status=200,
-                        content_type="text/css",
-                        body="/* external stylesheet stubbed */\n",
-                    )
-                elif rtype == "document":
-                    route.fulfill(
-                        status=200,
-                        content_type="text/html",
-                        body="<!doctype html><html><body></body></html>",
-                    )
-                elif rtype == "image":
-                    route.fulfill(
-                        status=200,
-                        content_type="image/svg+xml",
-                        body="<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>",
-                    )
-                else:
-                    route.fulfill(status=200, content_type="text/plain", body="")
-
-            page.route("**/*", handle_route)
-            page.on("pageerror", lambda err: page_errors.append(str(err)))
-            page.on(
-                "console",
-                lambda msg: console_errors.append(msg.text)
-                if msg.type == "error"
-                else None,
+            attach_network_and_error_guards(
+                page,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
             )
-            page.on(
-                "requestfailed",
-                lambda req: failed_requests.append(
-                    f"{req.url} ({req.failure})"
-                ),
-            )
-
-            def on_response(resp) -> None:
-                parsed = urlparse(resp.url)
-                if parsed.hostname in ("127.0.0.1", "localhost") and resp.status != 200:
-                    bad_local_responses.append(f"{resp.status} {resp.url}")
-
-            page.on("response", on_response)
 
             # ------------------------------------------------------------------
             # A. Page Baseline & Existing Features
@@ -269,20 +297,147 @@ def main() -> int:
             expect(page.locator("#oracle-card")).to_have_class(re.compile(r"\bis-flipped\b"))
             log_pass("Lucky Vicky oracle card flips cleanly")
 
-            # Submit letter on #letter-form
+            # ------------------------------------------------------------------
+            # A2. Shared Letters Wall Backend Flow (Multi-Visitor Isolation)
+            # ------------------------------------------------------------------
             page.locator("#tab-letters").click()
             expect(page.locator('[data-sanctuary-panel="letters"]')).to_have_class(
                 re.compile(r"\bis-active\b")
             )
-            before_notes = page.locator("#letters-wall-grid .letter-note").count()
-            page.locator("#letter-author-input").fill("E2E DIVE")
-            page.locator("#letter-body-input").fill("五週年快樂，從 ELEVEN 到 REVIVE+ 一直都在！")
-            page.locator("#letter-submit-btn").click()
-            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(
-                before_notes + 1
+            expect(page.locator("#letters-sync-status")).to_have_class(
+                re.compile(r"\bis-live\b")
             )
-            expect(page.locator("#letters-wall-grid")).to_contain_text("E2E DIVE")
-            log_pass("Letters guestbook submission persists to wall")
+            expect(page.locator("#letters-sync-status")).to_contain_text("LIVE ARCHIVE")
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(4)
+
+            letter_body = "五週年快樂，從 ELEVEN 到 REVIVE+ 一直都在！"
+            page.locator("#letter-author-input").fill("E2E DIVE")
+            page.locator("#letter-body-input").fill(letter_body)
+            expect(page.locator("#letter-char-count")).to_have_text(
+                f"{len(letter_body)} / 260"
+            )
+            page.locator("#letter-submit-btn").click()
+
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(5)
+            own_note = page.locator("#letters-wall-grid .letter-note").first
+            expect(own_note).to_contain_text("E2E DIVE")
+            expect(own_note).to_have_class(re.compile(r"\bletter-note--own\b"))
+            expect(own_note.locator(".delete-note-btn")).to_be_visible()
+            created_letter_id = own_note.get_attribute("data-letter-id")
+            assert created_letter_id, "Expected data-letter-id on created letter"
+
+            # Reload Visitor A to confirm persistence across reloads
+            page.reload(wait_until="load")
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-letters").click()
+            expect(page.locator("#letters-sync-status")).to_have_class(
+                re.compile(r"\bis-live\b")
+            )
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(5)
+            reloaded_own_note = page.locator(
+                f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"]'
+            )
+            expect(reloaded_own_note).to_contain_text("E2E DIVE")
+            expect(reloaded_own_note.locator(".delete-note-btn")).to_be_visible()
+            log_pass("Visitor A shared letter submission persists across reload with owner badge")
+
+            # Visitor B isolated context sees Visitor A's letter without delete permission
+            context_b = browser.new_context(
+                viewport={"width": 1440, "height": 900},
+            )
+            page_b = context_b.new_page()
+            attach_network_and_error_guards(
+                page_b,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+            page_b.goto(base_url, wait_until="load")
+            page_b.locator("#sanctuary").scroll_into_view_if_needed()
+            page_b.locator("#tab-letters").click()
+            expect(page_b.locator("#letters-sync-status")).to_have_class(
+                re.compile(r"\bis-live\b")
+            )
+            expect(page_b.locator("#letters-wall-grid .letter-note")).to_have_count(5)
+
+            visitor_b_note = page_b.locator(
+                f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"]'
+            )
+            expect(visitor_b_note).to_contain_text("E2E DIVE")
+            expect(visitor_b_note.locator(".delete-note-btn")).to_have_count(0)
+
+            visitor_b_token = page_b.evaluate(
+                "() => localStorage.getItem('atelier_ive_device_token_v1')"
+            )
+            assert visitor_b_token, "Visitor B should receive a device token"
+            forbid_resp = context_b.request.delete(
+                f"{origin_url}/api/letters/{created_letter_id}",
+                headers={"X-Atelier-Device-Token": visitor_b_token},
+            )
+            assert (
+                forbid_resp.status == 403
+            ), f"Expected 403 when Visitor B deletes Visitor A letter, got {forbid_resp.status}"
+
+            # Visitor B toggles heart on Visitor A's letter (1 -> 2 -> reload -> 2 -> 1)
+            heart_btn_b = visitor_b_note.locator(".heart-btn")
+            expect(heart_btn_b).to_have_attribute("aria-pressed", "false")
+            expect(heart_btn_b).to_contain_text("1")
+            heart_btn_b.click()
+            expect(heart_btn_b).to_have_attribute("aria-pressed", "true")
+            expect(heart_btn_b).to_contain_text("2")
+
+            page_b.reload(wait_until="load")
+            page_b.locator("#sanctuary").scroll_into_view_if_needed()
+            page_b.locator("#tab-letters").click()
+            heart_btn_b_reloaded = page_b.locator(
+                f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"] .heart-btn'
+            )
+            expect(heart_btn_b_reloaded).to_have_attribute("aria-pressed", "true")
+            expect(heart_btn_b_reloaded).to_contain_text("2")
+            heart_btn_b_reloaded.click()
+            expect(heart_btn_b_reloaded).to_have_attribute("aria-pressed", "false")
+            expect(heart_btn_b_reloaded).to_contain_text("1")
+            log_pass("Visitor B sees shared letter without delete rights (403 enforced) & toggles hearts persistently")
+
+            # Filter and sort verification on Visitor A
+            page.locator("#letter-filter-select").select_option("wonyoung")
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(1)
+            expect(page.locator("#letters-wall-grid .letter-note").first).to_contain_text(
+                "Mavis"
+            )
+            page.locator("#letter-filter-select").select_option("all")
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(5)
+
+            page.locator("#letter-sort-select").select_option("popular")
+            expect(page.locator("#letters-wall-grid .letter-note").first).to_contain_text(
+                "Claire"
+            )
+            page.locator("#letter-sort-select").select_option("newest")
+            expect(page.locator("#letters-wall-grid .letter-note").first).to_contain_text(
+                "E2E DIVE"
+            )
+
+            # Visitor A deletes own letter and Visitor B confirms across reload
+            reloaded_own_note.locator(".delete-note-btn").click()
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(4)
+            expect(
+                page.locator(
+                    f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"]'
+                )
+            ).to_have_count(0)
+
+            page_b.reload(wait_until="load")
+            page_b.locator("#sanctuary").scroll_into_view_if_needed()
+            page_b.locator("#tab-letters").click()
+            expect(page_b.locator("#letters-wall-grid .letter-note")).to_have_count(4)
+            expect(
+                page_b.locator(
+                    f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"]'
+                )
+            ).to_have_count(0)
+            context_b.close()
+            log_pass("Letters filter/sort & owner deletion propagate cleanly across visitors")
 
             # ------------------------------------------------------------------
             # B. Stage Gallery (#stage-gallery)
@@ -485,14 +640,22 @@ def main() -> int:
             page.locator("#quiz-result-card").scroll_into_view_if_needed()
             expect(page.locator("#quiz-result-card")).to_be_visible()
             assert_no_horizontal_overflow(page, "Desktop 1440x900 (Quiz Result)")
+            page.locator("#tab-letters").click()
+            expect(page.locator("#letters-wall-grid")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Desktop 1440x900 (Letters Wall)")
             log_pass("Responsive check passed on desktop (1440x900)")
 
             # Mobile 390x844
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(150)
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            expect(page.locator("#letters-wall-grid")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Mobile 390x844 (Letters Wall)")
             page.locator("#stage-gallery").scroll_into_view_if_needed()
             expect(page.locator("#stage-gallery")).to_be_visible()
             assert_no_horizontal_overflow(page, "Mobile 390x844 (Stage Gallery)")
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-quiz").click()
             page.locator("#quiz-result-card").scroll_into_view_if_needed()
             expect(page.locator("#quiz-result-card")).to_be_visible()
             assert_no_horizontal_overflow(page, "Mobile 390x844 (Quiz Result)")
@@ -503,8 +666,8 @@ def main() -> int:
         assert not page_errors, f"Uncaught page errors: {page_errors}"
         assert not console_errors, f"Console errors: {console_errors}"
         assert not failed_requests, f"Failed requests: {failed_requests}"
-        assert not bad_local_responses, f"Non-200 local responses: {bad_local_responses}"
-        log_pass("Zero pageerrors, zero console errors, and all local responses HTTP 200")
+        assert not bad_local_responses, f"Non-2xx local responses: {bad_local_responses}"
+        log_pass("Zero pageerrors, zero console errors, and all local responses HTTP 2xx")
         return 0
 
     except Exception as exc:
@@ -519,8 +682,14 @@ def main() -> int:
             print(f"Bad local responses: {bad_local_responses}", file=sys.stderr)
         return 1
     finally:
-        server.shutdown()
-        server.server_close()
+        if server_proc.poll() is None:
+            server_proc.terminate()
+            try:
+                server_proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                server_proc.kill()
+                server_proc.wait(timeout=2)
+        shutil.rmtree(tmpdir, ignore_errors=True)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,406 @@
+/* ==========================================================================
+   ATELIER IVE — Panel 03: Shared 5th Anniversary Letters Wall
+   French Editorial Paper Aesthetic (Matches styles/main.css Design Tokens)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Composer Header, Sync Status Pill & Honeypot
+   -------------------------------------------------------------------------- */
+
+.letters-layout > * {
+  min-width: 0;
+}
+
+.letters-composer {
+  position: relative;
+  min-width: 0;
+}
+
+.letters-composer__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.letters-composer__head .letters-composer__title {
+  margin-top: 0.3rem;
+}
+
+.letters-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.32rem 0.72rem;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-ivory);
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--ink-muted);
+  max-width: 100%;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.letters-sync-pill__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ink-faint);
+}
+
+.letters-sync-pill.is-live {
+  border-color: rgba(78, 107, 88, 0.42);
+  background: rgba(78, 107, 88, 0.08);
+  color: #36503f;
+}
+
+.letters-sync-pill.is-live .letters-sync-pill__dot {
+  background: #4e6b58;
+  box-shadow: 0 0 0 3px rgba(78, 107, 88, 0.16);
+}
+
+.letters-sync-pill.is-local {
+  border-color: rgba(179, 144, 88, 0.45);
+  background: var(--gold-soft);
+  color: var(--ink-secondary);
+}
+
+.letters-sync-pill.is-local .letters-sync-pill__dot {
+  background: var(--gold);
+}
+
+.letters-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.letters-char-count {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+  transition: color var(--transition-fast);
+}
+
+.letters-char-count.is-near-limit {
+  color: var(--gold);
+}
+
+.letters-char-count.is-at-limit {
+  color: var(--rose);
+  font-weight: 600;
+}
+
+.letters-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.letters-storage-note {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.7;
+  color: var(--ink-muted);
+}
+
+#letter-submit-btn:disabled {
+  opacity: 0.64;
+  cursor: wait;
+  transform: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. Wall Toolbar, Filter/Sort Controls, Refresh & Status Banner
+   -------------------------------------------------------------------------- */
+
+.letters-wall__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem 1.15rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.letters-wall__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.letters-wall__controls .field__select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.48rem 0.78rem;
+  font-size: 0.8rem;
+}
+
+.letters-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.85rem;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-alabaster);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.letters-refresh-btn:hover {
+  border-color: var(--ink-primary);
+  background: var(--paper-ivory);
+  color: var(--ink-primary);
+}
+
+.letters-refresh-btn:disabled,
+.letters-refresh-btn.is-refreshing {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.letters-banner {
+  margin-bottom: 1.2rem;
+  padding: 0.78rem 1rem;
+  border: 1px solid var(--hairline-strong);
+  border-left: 2px solid var(--gold);
+  background: var(--paper-alabaster);
+  font-size: 0.82rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+  overflow-wrap: break-word;
+}
+
+.letters-banner[hidden] {
+  display: none;
+}
+
+.letters-banner.is-error {
+  border-color: rgba(143, 50, 66, 0.34);
+  border-left-color: var(--rose);
+  background: var(--rose-soft);
+  color: var(--rose);
+}
+
+.letters-banner.is-info {
+  border-color: rgba(179, 144, 88, 0.4);
+  border-left-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--ink-primary);
+}
+
+/* --------------------------------------------------------------------------
+   3. Letter Notes, Ownership Framing, Skeletons, Empty & Load More
+   -------------------------------------------------------------------------- */
+
+.letter-note {
+  min-width: 0;
+}
+
+.letter-note__head {
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+}
+
+.letter-note__recipient {
+  min-width: 0;
+}
+
+.letter-note__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.letter-note__author {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.letter-note--own {
+  border-color: rgba(179, 144, 88, 0.48);
+  box-shadow: inset 2px 0 0 var(--gold);
+}
+
+.letter-note__own-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid rgba(179, 144, 88, 0.42);
+  background: var(--gold-soft);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  line-height: 1.25;
+}
+
+.heart-btn:disabled,
+.delete-note-btn:disabled {
+  opacity: 0.52;
+  cursor: wait;
+}
+
+.letter-note--skeleton {
+  min-height: 168px;
+  pointer-events: none;
+  border-color: var(--hairline);
+}
+
+.letter-note__skel-stack {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.letter-note__skel-line {
+  display: block;
+  height: 10px;
+  background: var(--paper-linen);
+  animation: lettersSkeletonPulse 1.5s ease-in-out infinite;
+}
+
+.letter-note__skel-line--long {
+  width: 100%;
+}
+
+.letter-note__skel-line--med {
+  width: 72%;
+}
+
+.letter-note__skel-line--short {
+  width: 96px;
+}
+
+.letter-note__skel-line--tiny {
+  width: 56px;
+}
+
+@keyframes lettersSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.letters-wall__empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 2rem 1.25rem;
+  border: 1px dashed var(--hairline-strong);
+  background: var(--paper-alabaster);
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.letters-wall__more {
+  margin-top: 1.4rem;
+  display: flex;
+  justify-content: center;
+}
+
+.letters-wall__more[hidden],
+#letters-load-more-btn[hidden] {
+  display: none;
+}
+
+#letters-load-more-btn {
+  min-width: 220px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Responsive Rules & Reduced Motion
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 768px) {
+  .letters-wall__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .letters-wall__bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .letters-wall__controls {
+    width: 100%;
+  }
+
+  .letters-wall__controls .field__select {
+    flex: 1 1 140px;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .letters-refresh-btn {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .letters-composer__head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .letters-wall__controls .field__select,
+  .letters-refresh-btn,
+  #letters-load-more-btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter-note__skel-line {
+    animation: none;
+  }
+
+  .letters-sync-pill,
+  .letters-char-count,
+  .letters-refresh-btn {
+    transition: none;
+  }
+}

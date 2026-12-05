@@ -243,6 +243,90 @@ if (!atelierData || typeof atelierData !== "object") {
   }
 }
 
+// 6. Check all JS/MJS files under api/ via `node --check` and cross-validate backend constants
+function collectJsFilesRecursive(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectJsFilesRecursive(full));
+    } else if (entry.isFile() && (entry.name.endsWith(".js") || entry.name.endsWith(".mjs"))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+const apiDir = path.join(ROOT, "api");
+const apiFiles = collectJsFilesRecursive(apiDir);
+if (apiFiles.length === 0) {
+  addError("No backend API files found under api/");
+} else {
+  for (const fullPath of apiFiles) {
+    const rel = path.relative(ROOT, fullPath);
+    try {
+      execFileSync(process.execPath, ["--check", fullPath], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"]
+      });
+    } catch (err) {
+      addError(`Syntax check failed for ${rel}: ${err.stderr || err.message}`);
+    }
+  }
+}
+
+const constantsPath = path.join(ROOT, "api", "_lib", "constants.js");
+if (!fs.existsSync(constantsPath)) {
+  addError("Missing backend constants file: api/_lib/constants.js");
+} else if (atelierData && typeof atelierData === "object") {
+  try {
+    const mod = { exports: {} };
+    const fn = new Function("module", "exports", fs.readFileSync(constantsPath, "utf8"));
+    fn(mod, mod.exports);
+    const backendConstants = mod.exports;
+
+    const expectedRecipientIds = new Set(["OT6", ...(atelierData.members || []).map((m) => m.id)]);
+    const actualRecipientIds = new Set((backendConstants.RECIPIENTS || []).map((r) => r.id));
+    for (const id of expectedRecipientIds) {
+      if (!actualRecipientIds.has(id)) {
+        addError(`api/_lib/constants.js RECIPIENTS is missing recipient id "${id}"`);
+      }
+    }
+    for (const id of actualRecipientIds) {
+      if (!expectedRecipientIds.has(id)) {
+        addError(`api/_lib/constants.js RECIPIENTS has unexpected recipient id "${id}"`);
+      }
+    }
+
+    const expectedSeedIds = (atelierData.defaultLetters || []).map((l) => l.id);
+    const actualSeedIds = (backendConstants.SEED_LETTERS || []).map((l) => l.id);
+    if (expectedSeedIds.join(",") !== actualSeedIds.join(",")) {
+      addError(
+        `api/_lib/constants.js SEED_LETTERS IDs (${actualSeedIds.join(",")}) do not match scripts/data.js defaultLetters IDs (${expectedSeedIds.join(",")})`
+      );
+    }
+  } catch (err) {
+    addError(`Failed to validate api/_lib/constants.js: ${err.message}`);
+  }
+}
+
+// 7. Validate vercel.json syntax and installCommand configuration
+const vercelJsonPath = path.join(ROOT, "vercel.json");
+if (!fs.existsSync(vercelJsonPath)) {
+  addError("Missing vercel.json");
+} else {
+  try {
+    const vercelCfg = JSON.parse(fs.readFileSync(vercelJsonPath, "utf8"));
+    if (vercelCfg.installCommand === "") {
+      addError('vercel.json must not disable npm dependency installation with installCommand: ""');
+    }
+  } catch (err) {
+    addError(`Invalid JSON in vercel.json: ${err.message}`);
+  }
+}
+
 if (errors.length > 0) {
   console.error(`Build verification FAILED (${errors.length} error${errors.length === 1 ? "" : "s"}):`);
   for (const err of errors) {
@@ -252,5 +336,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Build verification PASSED: ${scriptFiles.length} scripts, ${checkedRefs.size} HTML asset refs, ${idCounts.size} unique HTML IDs, ${cssFiles.length} CSS files, and all data cross-references verified.`
+  `Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, ${idCounts.size} unique HTML IDs, ${cssFiles.length} CSS files, vercel.json, and all data cross-references verified.`
 );

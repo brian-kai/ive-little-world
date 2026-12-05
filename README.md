@@ -25,7 +25,7 @@
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**
   - **今日 Lucky Vicky 靈感籤**：3D 翻牌語錄卡與每日推薦配樂。
   - **DIVE 典藏會員卡工坊**：即時訂製象牙亞麻／絲絨黑曜／玫瑰絲絨三款通行證，支援一鍵匯出 `1200×740` 高解析 PNG 收藏卡。
-  - **給 IVE 的五週年短箋牆**：依成員分類篩選、愛心點亮與瀏覽器本地持久保存。
+  - **給 IVE 的五週年共享短箋牆（Lettres à IVE）**：串接 Vercel Serverless Functions (`/api/letters*`) 與雲端 PostgreSQL／本機持久檔案儲存，支援跨訪客即時留言、依成員分類篩選、最新／最多愛心排序、分頁載入、不重複愛心切換、作者專屬刪除（免登入匿名裝置識別碼 `X-Atelier-Device-Token` + HMAC-SHA256 雜湊）、蜜罐與頻率限流防刷機制，並在純靜態環境（如 GitHub Pages）自動降級至 `localStorage` 本地模式。
   - **DIVE 靈魂專輯測驗（L'Examen DIVE）**：透過 6 道法式雜誌心理情境題，分析你的音樂靈魂座標、匹配最具共鳴的 IVE 時代（《LOVE DIVE》／《I've IVE》／《IVE SWITCH》／《IVE EMPATHY》／《REVIVE+》／《Looks Can Kill》）與本命繆思，並支援一鍵播放命定主打歌、套用至 DIVE 會員卡、跳轉黑膠沙龍品讀與匯出 `1200×740` 測驗典藏證書 PNG。
 
 ## 專案結構
@@ -33,27 +33,42 @@
 ```text
 ive-little-world/
 ├── index.html                        # 雜誌主頁面（語意化 HTML5，零外部字體 CDN 依賴）
-├── package.json                      # 靜態驗證與自動化測試指令設定
-├── vercel.json                       # Vercel 靜態部署與字體長效快取設定
+├── package.json                      # 開發伺服器、建置驗證與自動化測試指令設定
+├── vercel.json                       # Vercel 靜態資源＋Serverless API 部署與快取設定
+├── .env.example                      # 資料庫與限流環境變數範本
+├── api/
+│   ├── health.js                     # GET /api/health 服務與儲存引擎健康檢查
+│   ├── letters/
+│   │   ├── index.js                  # GET / POST /api/letters 讀取清單與發表短箋
+│   │   └── [id]/
+│   │       └── like.js               # POST /api/letters/:id/like 愛心切換
+│   ├── letters/[id].js               # DELETE /api/letters/:id 作者驗證移除短箋
+│   └── _lib/                         # 共用核心（常數、驗證、防刷限流、HTTP 工具、Schema、File/Postgres Store）
 ├── styles/
 │   ├── fonts.css                     # 內嵌字體宣告（Cormorant Garamond / Noto Serif TC / Plus Jakarta Sans / Noto Sans TC）
 │   ├── main.css                      # 優雅雜誌風 Vanilla CSS 設計系統
 │   ├── stage-gallery.css             # 巡演與舞台典藏畫廊、舞台節目單彈窗樣式
-│   └── soul-quiz.css                 # DIVE 靈魂專輯測驗與結果證書樣式
+│   ├── soul-quiz.css                 # DIVE 靈魂專輯測驗與結果證書樣式
+│   └── letters-wall.css              # 共享短箋牆同步徽章、排序篩選、骨架與響應式樣式
 ├── scripts/
 │   ├── data.js                       # 2021–2026 IVE 成員、音樂與語錄資料庫
 │   ├── stage-data.js                 # 巡演里程碑摘要與 8 大經典舞台檔案資料
 │   ├── quiz-data.js                  # 靈魂專輯測驗題庫、權重與時代解析資料
-│   ├── app.js                        # 核心互動引擎（人物誌、黑膠沙龍、抽籤、會員卡、短箋牆與 ATELIER_API）
+│   ├── app.js                        # 核心互動引擎（人物誌、黑膠沙龍、抽籤、會員卡與 ATELIER_API）
 │   ├── stage-gallery.js              # 舞台畫廊篩選、收藏持久化與節目單彈窗模組
 │   ├── soul-quiz.js                  # 靈魂專輯測驗計分、互動面板與 PNG 證書匯出模組
-│   └── verify-build.mjs              # 零依賴建置檢查（JS 語法、本地資源、HTML ID 唯一性、CSS 括號與資料交叉驗證）
+│   ├── letters-client.js             # 共享短箋牆前端控制器（裝置識別碼、API 同步、離線降級）
+│   ├── dev-server.mjs                # 本機全端開發伺服器（靜態頁面 + /api/* 路由）
+│   └── verify-build.mjs              # 建置與資料交叉驗證（JS/API 語法、資源路徑、HTML ID、CSS、vercel.json）
 ├── tests/
 │   ├── unit/
 │   │   ├── stage-gallery.test.mjs    # 舞台畫廊純函式與資料驗證單元測試
-│   │   └── soul-quiz.test.mjs        # 靈魂測驗計分、可達性與資料驗證單元測試
+│   │   ├── soul-quiz.test.mjs        # 靈魂測驗計分、可達性與資料驗證單元測試
+│   │   ├── letters-backend.test.mjs  # 後端驗證、限流與 File Store 持久層單元測試
+│   │   ├── letters-api.test.mjs      # /api/* HTTP 端點整合測試
+│   │   └── letters-client.test.mjs   # 前端短箋牆輔助函式測試
 │   └── e2e/
-│       └── test_site.py              # Playwright 無頭瀏覽器端到端與響應式測試
+│       └── test_site.py              # Playwright 多訪客端到端與響應式測試
 └── assets/
     ├── favicon.svg                   # ATELIER IVE 徽章圖示
     ├── fonts/                        # 全站本地 WOFF2 切分字體（跨地區不依賴 Google Fonts）
@@ -69,35 +84,58 @@ ive-little-world/
             └── leeseo.jpg
 ```
 
-## 本機預覽
+## 本機開發與全端預覽
 
-專案不需任何編譯或打包工具，直接使用任一靜態伺服器即可開啟：
+安裝依賴並啟動內建全端伺服器（含前端靜態頁面與 `/api/*` 共享短箋牆後端，預設使用 `.data/letters.json` 持久化保存）：
 
 ```bash
-python3 -m http.server 8000
+npm install
+npm run dev
 ```
 
-接著在瀏覽器開啟 `http://localhost:8000`。
+啟動後於瀏覽器開啟 `http://127.0.0.1:3000`。若要自訂設定可複製 `.env.example` 為 `.env.local`（或設定環境變數 `DATABASE_URL`、`ATELIER_TOKEN_SECRET`）。
+
+> 若僅以純靜態伺服器（如 `python3 -m http.server 8000` 或 GitHub Pages）開啟頁面，短箋牆會自動偵測並切換至 `LOCAL ARCHIVE · 本機暫存` 模式，確保網站隨時可正常瀏覽與互動。
+
+## 後端 API 端點一覽
+
+| 方法與路徑 | 說明 | 必要 Header |
+| --- | --- | --- |
+| `GET /api/health` | 檢查服務狀態與目前儲存引擎（`postgres` / `file` / `memory`） | — |
+| `GET /api/letters?to=all&sort=newest&limit=50&offset=0` | 取得短箋列表、各成員分類統計與分頁資訊 | `X-Atelier-Device-Token`（選填，用於標記 `likedByMe` 與 `canDelete`） |
+| `POST /api/letters` | 發表新短箋（含字數清理、蜜罐、重複提交防護與限流） | `X-Atelier-Device-Token` |
+| `POST /api/letters/:id/like` | 切換愛心狀態並即時回傳最新計數 | `X-Atelier-Device-Token` |
+| `DELETE /api/letters/:id` | 刪除原發表裝置建立的短箋（精選短箋受保護） | `X-Atelier-Device-Token` |
 
 ## 建置驗證與自動化測試
 
 專案使用 Node.js 內建測試工具與 Python Playwright 進行完整驗證：
 
 ```bash
-# 執行靜態建置與資料交叉驗證（JS 語法、資源路徑、HTML ID、CSS 括號平衡）
+# 執行靜態與後端建置驗證（JS/API 語法、資源路徑、HTML ID、CSS 括號平衡、vercel.json 與資料交叉驗證）
 npm run build
 
-# 執行單元測試（Stage Gallery 與 Soul Quiz 核心邏輯）
+# 執行單元與 API 整合測試（Stage Gallery、Soul Quiz 與 Shared Letters 後端/API/前端模組）
 npm run test:unit
 
-# 執行端到端與桌面/行動裝置響應式測試
+# 執行端到端與多訪客跨裝置隔離及桌面/行動裝置響應式測試
 npm run test:e2e
 
 # 依序執行完整建置檢查與所有單元及 E2E 測試
 npm test
 ```
 
-## 部署至 GitHub Pages
+## 部署至 Vercel（含雲端共享資料庫）
+
+1. 將本儲存庫匯入 **Vercel** 專案（會自動套用 `vercel.json` 並安裝 `pg`）。
+2. 在 Vercel **Storage** 連接任一相容 PostgreSQL 資料庫（如 **Neon** 或 **Supabase**），或於 **Settings → Environment Variables** 設定：
+   - `DATABASE_URL`（或 `POSTGRES_URL`）：雲端 PostgreSQL 連線字串（首次請求時會自動建立 `api/_lib/schema.sql` 資料表與精選種子短箋）。
+   - `ATELIER_TOKEN_SECRET`（建議設定）：用於為訪客匿名裝置識別碼與 IP 進行 HMAC-SHA256 雜湊的自訂密鑰。
+3. 部署完成後，打開短箋牆即可看到 `LIVE ARCHIVE · 雲端共享` 徽章，所有訪客都能共同留言與點亮愛心。
+
+## 純靜態部署至 GitHub Pages
+
+若僅需純前端靜態頁面（短箋牆自動啟用 `localStorage` 本地模式）：
 
 1. 前往本儲存庫的 **Settings → Pages**。
 2. 在 **Build and deployment → Source** 選擇 **Deploy from a branch**。
