@@ -42,6 +42,7 @@
   <link rel="stylesheet" href="./styles/main.css" />
   <link rel="stylesheet" href="./styles/stage-gallery.css" />
   <link rel="stylesheet" href="./styles/soul-quiz.css" />
+  <link rel="stylesheet" href="./styles/letters-wall.css" />
 </head>
 <body>
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -621,8 +622,27 @@
         >
           <div class="letters-layout">
             <form class="letters-composer" id="letter-form">
-              <div class="kicker">LETTRES À IVE · 五週年手札</div>
-              <h3 class="letters-composer__title">留下一封給 IVE 的短箋</h3>
+              <div class="letters-composer__head">
+                <div>
+                  <div class="kicker">LETTRES À IVE · 五週年手札</div>
+                  <h3 class="letters-composer__title">留下一封給 IVE 的短箋</h3>
+                </div>
+                <span class="letters-sync-pill is-local" id="letters-sync-status" aria-live="polite">
+                  <span class="letters-sync-pill__dot" aria-hidden="true"></span>
+                  <span>SYNCING…</span>
+                </span>
+              </div>
+
+              <div class="letters-honeypot" aria-hidden="true">
+                <label for="letter-website-input">Website</label>
+                <input
+                  type="text"
+                  id="letter-website-input"
+                  name="website"
+                  tabindex="-1"
+                  autocomplete="off"
+                />
+              </div>
 
               <div class="field">
                 <label class="field__label" for="letter-to-input">收件對象 Recipient</label>
@@ -641,7 +661,10 @@
               </div>
 
               <div class="field">
-                <label class="field__label" for="letter-body-input">祝福短箋 Message</label>
+                <div class="letters-field-head">
+                  <label class="field__label" for="letter-body-input">祝福短箋 Message</label>
+                  <span class="letters-char-count" id="letter-char-count" aria-live="polite">0 / 260</span>
+                </div>
                 <textarea
                   id="letter-body-input"
                   class="field__textarea"
@@ -654,22 +677,36 @@
               <button type="submit" class="btn-primary" id="letter-submit-btn">
                 封緘並貼上短箋牆 →
               </button>
-              <p style="margin:0;font-size:0.74rem;color:var(--ink-muted);">
-                短箋會即時保存在你的瀏覽器本地空間，隨時回來都能翻閱。
+              <p class="letters-storage-note" id="letters-storage-note">
+                短箋會即時同步至 ATELIER 共享手札牆，所有造訪的 DIVE 都能閱讀並點亮愛心。
               </p>
             </form>
 
             <div>
               <div class="letters-wall__bar">
                 <span class="kicker-muted" id="letters-count">共收錄 4 封短箋</span>
-                <label class="sr-only" for="letter-filter-select">篩選收件對象</label>
-                <select
-                  id="letter-filter-select"
-                  class="field__select"
-                  style="width:auto;min-width:190px;padding:0.48rem 0.75rem;font-size:0.8rem;"
-                ></select>
+                <div class="letters-wall__controls">
+                  <label class="sr-only" for="letter-filter-select">篩選收件對象</label>
+                  <select id="letter-filter-select" class="field__select"></select>
+
+                  <label class="sr-only" for="letter-sort-select">排序方式</label>
+                  <select id="letter-sort-select" class="field__select">
+                    <option value="newest">最新祝福</option>
+                    <option value="popular">最多愛心</option>
+                  </select>
+
+                  <button type="button" class="letters-refresh-btn" id="letters-refresh-btn" aria-label="重新整理短箋牆">
+                    ↻ 重新整理
+                  </button>
+                </div>
               </div>
+              <div class="letters-banner" id="letters-status-banner" role="status" aria-live="polite" hidden></div>
               <div class="letters-wall__grid" id="letters-wall-grid"></div>
+              <div class="letters-wall__more">
+                <button type="button" class="btn-outline" id="letters-load-more-btn" hidden>
+                  載入更多短箋 · LOAD MORE
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -902,5 +939,6 @@
   <script src="./scripts/app.js"></script>
   <script src="./scripts/stage-gallery.js"></script>
   <script src="./scripts/soul-quiz.js"></script>
+  <script src="./scripts/letters-client.js"></script>
 </body>
 </html>

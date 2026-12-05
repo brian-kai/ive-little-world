@@ -11,8 +11,6 @@
 
   const STORAGE_KEYS = {
     bias: "atelier_ive_bias_v1",
-    letters: "atelier_ive_letters_v1",
-    liked: "atelier_ive_liked_v1",
     pass: "atelier_ive_pass_v1"
   };
 
@@ -27,9 +25,6 @@
     lastOracleIndex: -1,
     oracleFlipped: false,
     activeSanctuaryTab: "oracle",
-    letterFilter: "all",
-    userLetters: loadStorage(STORAGE_KEYS.letters, []),
-    likedIds: loadStorage(STORAGE_KEYS.liked, []),
     passConfig: loadStorage(STORAGE_KEYS.pass, {
       name: "DIVE · BRIAN",
       bias: "OT6 · ALL MUSES",
@@ -1043,169 +1038,6 @@
     renderDivePassPreview();
   }
 
-  /* --- Panel C: Letters to IVE Guestbook --- */
-
-  function getAllLetters() {
-    return [...state.userLetters, ...DATA.defaultLetters];
-  }
-
-  function renderLettersWall() {
-    const grid = document.getElementById("letters-wall-grid");
-    const countEl = document.getElementById("letters-count");
-    if (!grid) return;
-
-    const all = getAllLetters();
-    const filtered =
-      state.letterFilter === "all"
-        ? all
-        : all.filter((item) => item.to === state.letterFilter);
-
-    if (countEl) {
-      countEl.textContent = `共收錄 ${filtered.length} 封短箋`;
-    }
-
-    if (filtered.length === 0) {
-      grid.innerHTML = `<p style="grid-column:1/-1;color:var(--ink-muted);font-size:0.9rem;">此分類尚無短箋，成為第一位寫下祝福的 DIVE 吧。</p>`;
-      return;
-    }
-
-    grid.innerHTML = filtered
-      .map((note) => {
-        const isLiked = state.likedIds.includes(note.id);
-        const displayHearts = note.hearts + (isLiked ? 1 : 0);
-        return `
-          <article class="letter-note">
-            <div>
-              <div class="letter-note__head">
-                <span>${escapeHtml(note.toLabel)}</span>
-                <span>${escapeHtml(note.date)}</span>
-              </div>
-              <p class="letter-note__body" style="margin-top:0.7rem;">${escapeHtml(note.body)}</p>
-            </div>
-            <div class="letter-note__foot">
-              <span>— ${escapeHtml(note.author)}</span>
-              <div class="letter-note__actions">
-                <button
-                  type="button"
-                  class="heart-btn ${isLiked ? "is-liked" : ""}"
-                  data-heart-id="${escapeHtml(note.id)}"
-                  aria-pressed="${isLiked}"
-                  aria-label="點亮愛心"
-                >
-                  <span aria-hidden="true">${isLiked ? "♥" : "♡"}</span>
-                  <span>${displayHearts}</span>
-                </button>
-                ${
-                  note.userCreated
-                    ? `<button type="button" class="delete-note-btn" data-delete-id="${escapeHtml(note.id)}" aria-label="刪除此則短箋">移除</button>`
-                    : ""
-                }
-              </div>
-            </div>
-          </article>
-        `;
-      })
-      .join("");
-
-    grid.querySelectorAll(".heart-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-heart-id");
-        if (state.likedIds.includes(id)) {
-          state.likedIds = state.likedIds.filter((item) => item !== id);
-        } else {
-          state.likedIds = [...state.likedIds, id];
-        }
-        saveStorage(STORAGE_KEYS.liked, state.likedIds);
-        renderLettersWall();
-      });
-    });
-
-    grid.querySelectorAll(".delete-note-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-delete-id");
-        state.userLetters = state.userLetters.filter((n) => n.id !== id);
-        saveStorage(STORAGE_KEYS.letters, state.userLetters);
-        renderLettersWall();
-        showToast("已移除該則短箋");
-      });
-    });
-  }
-
-  function initLettersSection() {
-    const form = document.getElementById("letter-form");
-    const toSelect = document.getElementById("letter-to-input");
-    const authorInput = document.getElementById("letter-author-input");
-    const bodyInput = document.getElementById("letter-body-input");
-    const filterSelect = document.getElementById("letter-filter-select");
-
-    const recipientOptions = [
-      { value: "OT6", label: "致 IVE 全體 (OT6)" },
-      ...DATA.members.map((m) => ({ value: m.id, label: `致 ${m.nameTc} (${m.nameEn})` }))
-    ];
-
-    if (toSelect) {
-      toSelect.innerHTML = recipientOptions
-        .map((o) => `<option value="${o.value}">${escapeHtml(o.label)}</option>`)
-        .join("");
-    }
-
-    if (filterSelect) {
-      filterSelect.innerHTML = [
-        `<option value="all">全部短箋</option>`,
-        ...recipientOptions.map(
-          (o) => `<option value="${o.value}">${escapeHtml(o.label)}</option>`
-        )
-      ].join("");
-      filterSelect.addEventListener("change", () => {
-        state.letterFilter = filterSelect.value;
-        renderLettersWall();
-      });
-    }
-
-    if (form) {
-      form.addEventListener("submit", (e) => {
-        e.preventDefault();
-        const author = (authorInput ? authorInput.value : "").trim() || "匿名 DIVE";
-        const body = (bodyInput ? bodyInput.value : "").trim();
-        const to = toSelect ? toSelect.value : "OT6";
-        const found = recipientOptions.find((o) => o.value === to);
-
-        if (body.length < 4) {
-          showToast("請至少輸入 4 個字的心意短箋");
-          if (bodyInput) bodyInput.focus();
-          return;
-        }
-
-        const now = new Date();
-        const dateStr = `${now.getFullYear()}.${String(now.getMonth() + 1).padStart(
-          2,
-          "0"
-        )}.${String(now.getDate()).padStart(2, "0")}`;
-
-        const newNote = {
-          id: `user-${Date.now()}`,
-          to,
-          toLabel: found ? found.label.split(" (")[0] : "致 IVE 全體",
-          author,
-          date: dateStr,
-          body,
-          hearts: 1,
-          userCreated: true
-        };
-
-        state.userLetters = [newNote, ...state.userLetters];
-        saveStorage(STORAGE_KEYS.letters, state.userLetters);
-        state.letterFilter = "all";
-        if (filterSelect) filterSelect.value = "all";
-        form.reset();
-        renderLettersWall();
-        showToast("已將你的五週年短箋收錄進 ATELIER 手札");
-      });
-    }
-
-    renderLettersWall();
-  }
-
   /* --------------------------------------------------------------------------
      Scroll Reveal Observer
      -------------------------------------------------------------------------- */
@@ -1808,7 +1640,6 @@
     initSanctuaryTabs();
     initOracle();
     initPassStudio();
-    initLettersSection();
     initAtelierRadio();
     initScrollReveal();
   }
