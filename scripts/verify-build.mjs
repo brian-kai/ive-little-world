@@ -83,56 +83,93 @@ if (scriptFiles.length === 0) {
   }
 }
 
-// 2 & 3. Check index.html local assets and duplicate IDs
-const indexHtmlPath = path.join(ROOT, "index.html");
-const rawHtml = fs.readFileSync(indexHtmlPath, "utf8");
-const cleanHtml = stripHtmlComments(rawHtml);
-
-const refRegex = /\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+// 2 & 3. Check index.html and member.html local assets and unique IDs
 const checkedRefs = new Set();
-let refMatch;
-while ((refMatch = refRegex.exec(cleanHtml)) !== null) {
-  const value = (refMatch[1] ?? refMatch[2] ?? "").trim();
-  if (
-    !value ||
-    value.startsWith("http://") ||
-    value.startsWith("https://") ||
-    value.startsWith("//") ||
-    value.startsWith("#") ||
-    value.startsWith("data:") ||
-    value.startsWith("mailto:") ||
-    value.startsWith("tel:") ||
-    value.startsWith("javascript:")
-  ) {
-    continue;
-  }
-  const cleanRel = value.split(/[?#]/)[0];
-  if (!cleanRel) continue;
-  const resolved = path.resolve(ROOT, decodeURIComponent(cleanRel));
-  checkedRefs.add(cleanRel);
-  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
-    addError(`Missing local asset referenced in index.html: "${value}" -> ${resolved}`);
-  }
+const htmlIdSummary = [];
+
+function isRouteOnlyLink(cleanRel) {
+  return (
+    cleanRel === "/" ||
+    cleanRel === "/member" ||
+    cleanRel === "/member/" ||
+    /^\/members\/[a-z0-9-]+\/?$/i.test(cleanRel)
+  );
 }
 
-const tagRegex = /<([a-zA-Z][\w:-]*)\b([^>]*)>/g;
-const idCounts = new Map();
-let tagMatch;
-while ((tagMatch = tagRegex.exec(cleanHtml)) !== null) {
-  const attrs = tagMatch[2];
-  const idAttrRegex = /(?:^|\s)id\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
-  let idMatch;
-  while ((idMatch = idAttrRegex.exec(attrs)) !== null) {
-    const idVal = idMatch[1] ?? idMatch[2];
-    idCounts.set(idVal, (idCounts.get(idVal) || 0) + 1);
+function checkHtmlFile(relPath) {
+  const htmlPath = path.join(ROOT, relPath);
+  if (!fs.existsSync(htmlPath) || !fs.statSync(htmlPath).isFile()) {
+    addError(`Missing required HTML file: ${relPath}`);
+    return;
   }
+
+  const rawHtml = fs.readFileSync(htmlPath, "utf8");
+  const cleanHtml = stripHtmlComments(rawHtml);
+
+  const refRegex = /\b(?:href|src)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  let refMatch;
+  while ((refMatch = refRegex.exec(cleanHtml)) !== null) {
+    const value = (refMatch[1] ?? refMatch[2] ?? "").trim();
+    if (
+      !value ||
+      value.startsWith("http://") ||
+      value.startsWith("https://") ||
+      value.startsWith("//") ||
+      value.startsWith("#") ||
+      value.startsWith("data:") ||
+      value.startsWith("mailto:") ||
+      value.startsWith("tel:") ||
+      value.startsWith("javascript:")
+    ) {
+      continue;
+    }
+    const cleanRel = value.split(/[?#]/)[0];
+    if (!cleanRel || isRouteOnlyLink(cleanRel)) continue;
+
+    let decodedRel;
+    try {
+      decodedRel = decodeURIComponent(cleanRel).replace(/^\/+/, "");
+    } catch {
+      addError(`Malformed URI reference in ${relPath}: "${value}"`);
+      continue;
+    }
+    if (!decodedRel) continue;
+
+    const resolved = path.resolve(ROOT, decodedRel);
+    checkedRefs.add(`${relPath}:${cleanRel}`);
+    if (
+      !resolved.startsWith(ROOT + path.sep) ||
+      !fs.existsSync(resolved) ||
+      !fs.statSync(resolved).isFile()
+    ) {
+      addError(`Missing local asset referenced in ${relPath}: "${value}" -> ${resolved}`);
+    }
+  }
+
+  const tagRegex = /<([a-zA-Z][\w:-]*)\b([^>]*)>/g;
+  const idCounts = new Map();
+  let tagMatch;
+  while ((tagMatch = tagRegex.exec(cleanHtml)) !== null) {
+    const attrs = tagMatch[2];
+    const idAttrRegex = /(?:^|\s)id\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+    let idMatch;
+    while ((idMatch = idAttrRegex.exec(attrs)) !== null) {
+      const idVal = idMatch[1] ?? idMatch[2];
+      idCounts.set(idVal, (idCounts.get(idVal) || 0) + 1);
+    }
+  }
+
+  for (const [idVal, count] of idCounts.entries()) {
+    if (count > 1) {
+      addError(`Duplicate id="${idVal}" found ${count} times in ${relPath}`);
+    }
+  }
+
+  htmlIdSummary.push(`${relPath}:${idCounts.size}`);
 }
 
-for (const [idVal, count] of idCounts.entries()) {
-  if (count > 1) {
-    addError(`Duplicate id="${idVal}" found ${count} times in index.html`);
-  }
-}
+checkHtmlFile("index.html");
+checkHtmlFile("member.html");
 
 // 4. Check balanced braces in styles/*.css
 const stylesDir = path.join(ROOT, "styles");
@@ -169,7 +206,12 @@ if (cssFiles.length === 0) {
 // 5. Evaluate data scripts in vm and cross-validate references
 const sandbox = { window: {} };
 const context = vm.createContext(sandbox);
-const dataFiles = ["scripts/data.js", "scripts/stage-data.js", "scripts/quiz-data.js"];
+const dataFiles = [
+  "scripts/data.js",
+  "scripts/stage-data.js",
+  "scripts/quiz-data.js",
+  "scripts/member-profiles-data.js"
+];
 
 for (const relFile of dataFiles) {
   const fullPath = path.join(ROOT, relFile);
@@ -188,6 +230,7 @@ for (const relFile of dataFiles) {
 const atelierData = context.window.ATELIER_DATA;
 const stageData = context.window.ATELIER_STAGE_DATA;
 const quizData = context.window.ATELIER_QUIZ_DATA;
+const memberProfilesData = context.window.ATELIER_MEMBER_PROFILES;
 
 if (!atelierData || typeof atelierData !== "object") {
   addError("window.ATELIER_DATA was not populated by scripts/data.js");
@@ -195,6 +238,11 @@ if (!atelierData || typeof atelierData !== "object") {
   const memberIds = new Set((atelierData.members || []).map((m) => m.id));
   const eraIds = new Set((atelierData.discography || []).map((e) => e.id));
   const trackIds = new Set((atelierData.soundtrack || []).map((t) => t.id));
+  const stageIds = new Set(
+    stageData && Array.isArray(stageData.stages)
+      ? stageData.stages.map((s) => s.id)
+      : []
+  );
 
   for (const member of atelierData.members || []) {
     if (!member.photo) {
@@ -238,6 +286,96 @@ if (!atelierData || typeof atelierData !== "object") {
       }
       if (!memberIds.has(result.defaultMuseId)) {
         addError(`Quiz result "${result.eraId}" references unknown defaultMuseId "${result.defaultMuseId}"`);
+      }
+    }
+  }
+
+  if (!memberProfilesData || typeof memberProfilesData !== "object") {
+    addError("window.ATELIER_MEMBER_PROFILES was not populated by scripts/member-profiles-data.js");
+  } else {
+    if (!Array.isArray(memberProfilesData.memberOrder)) {
+      addError("ATELIER_MEMBER_PROFILES.memberOrder must be an array");
+    } else {
+      const orderSet = new Set(memberProfilesData.memberOrder);
+      if (
+        memberProfilesData.memberOrder.length !== memberIds.size ||
+        orderSet.size !== memberIds.size
+      ) {
+        addError(
+          `ATELIER_MEMBER_PROFILES.memberOrder must list all ${memberIds.size} members without duplicates`
+        );
+      }
+      for (const id of memberIds) {
+        if (!orderSet.has(id)) {
+          addError(`ATELIER_MEMBER_PROFILES.memberOrder is missing member "${id}"`);
+        }
+      }
+    }
+
+    const profiles = memberProfilesData.profiles;
+    if (!profiles || typeof profiles !== "object") {
+      addError("ATELIER_MEMBER_PROFILES.profiles is missing");
+    } else {
+      for (const id of memberIds) {
+        const profile = profiles[id];
+        if (!profile || typeof profile !== "object") {
+          addError(`ATELIER_MEMBER_PROFILES.profiles is missing entry for "${id}"`);
+          continue;
+        }
+        if (profile.id !== id) {
+          addError(`ATELIER_MEMBER_PROFILES.profiles["${id}"].id mismatch: "${profile.id}"`);
+        }
+        if (
+          !Array.isArray(profile.chord) ||
+          profile.chord.length !== 5 ||
+          !profile.chord.every((f) => typeof f === "number" && Number.isFinite(f) && f > 0)
+        ) {
+          addError(`Profile "${id}" must have chord array of 5 positive finite numbers`);
+        }
+
+        if (profile.soloSpotlight && typeof profile.soloSpotlight === "object") {
+          if (!eraIds.has(profile.soloSpotlight.eraId)) {
+            addError(`Profile "${id}" soloSpotlight references unknown eraId "${profile.soloSpotlight.eraId}"`);
+          }
+          if (!trackIds.has(profile.soloSpotlight.trackId)) {
+            addError(`Profile "${id}" soloSpotlight references unknown trackId "${profile.soloSpotlight.trackId}"`);
+          }
+        } else {
+          addError(`Profile "${id}" is missing soloSpotlight`);
+        }
+
+        if (!Array.isArray(profile.milestones) || profile.milestones.length === 0) {
+          addError(`Profile "${id}" milestones must be a non-empty array`);
+        } else {
+          for (const ms of profile.milestones) {
+            if (!ms || !eraIds.has(ms.eraId)) {
+              addError(`Profile "${id}" milestone references unknown eraId "${ms && ms.eraId}"`);
+            }
+          }
+        }
+
+        if (!Array.isArray(profile.credits) || profile.credits.length === 0) {
+          addError(`Profile "${id}" credits must be a non-empty array`);
+        } else {
+          for (const cr of profile.credits) {
+            if (!cr || !eraIds.has(cr.eraId)) {
+              addError(`Profile "${id}" credit "${cr && cr.song}" references unknown eraId "${cr && cr.eraId}"`);
+            }
+            if (!cr || !trackIds.has(cr.trackId)) {
+              addError(`Profile "${id}" credit "${cr && cr.song}" references unknown trackId "${cr && cr.trackId}"`);
+            }
+          }
+        }
+
+        if (!Array.isArray(profile.featuredStages) || profile.featuredStages.length === 0) {
+          addError(`Profile "${id}" featuredStages must be a non-empty array`);
+        } else {
+          for (const fsItem of profile.featuredStages) {
+            if (!fsItem || !stageIds.has(fsItem.stageId)) {
+              addError(`Profile "${id}" featuredStages references unknown stageId "${fsItem && fsItem.stageId}"`);
+            }
+          }
+        }
       }
     }
   }
@@ -312,7 +450,7 @@ if (!fs.existsSync(constantsPath)) {
   }
 }
 
-// 7. Validate vercel.json syntax and installCommand configuration
+// 7. Validate vercel.json syntax, installCommand, and /members/:id rewrite configuration
 const vercelJsonPath = path.join(ROOT, "vercel.json");
 if (!fs.existsSync(vercelJsonPath)) {
   addError("Missing vercel.json");
@@ -321,6 +459,17 @@ if (!fs.existsSync(vercelJsonPath)) {
     const vercelCfg = JSON.parse(fs.readFileSync(vercelJsonPath, "utf8"));
     if (vercelCfg.installCommand === "") {
       addError('vercel.json must not disable npm dependency installation with installCommand: ""');
+    }
+    const hasMemberRewrite =
+      Array.isArray(vercelCfg.rewrites) &&
+      vercelCfg.rewrites.some(
+        (rule) =>
+          rule &&
+          rule.source === "/members/:id" &&
+          rule.destination === "/member.html"
+      );
+    if (!hasMemberRewrite) {
+      addError('vercel.json must include a rewrite from "/members/:id" to "/member.html"');
     }
   } catch (err) {
     addError(`Invalid JSON in vercel.json: ${err.message}`);
@@ -336,5 +485,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, ${idCounts.size} unique HTML IDs, ${cssFiles.length} CSS files, vercel.json, and all data cross-references verified.`
+  `Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, HTML IDs (${htmlIdSummary.join(", ")}), ${cssFiles.length} CSS files, vercel.json, and all data cross-references verified.`
 );

@@ -86,7 +86,21 @@ function resolveAllowedStaticFile(rawPathname) {
     return null;
   }
 
-  const normalized = decoded === "/" ? "/index.html" : decoded;
+  if (decoded.endsWith(".mjs")) {
+    return null;
+  }
+
+  let normalized = decoded;
+  if (normalized === "/") {
+    normalized = "/index.html";
+  } else if (
+    normalized === "/member" ||
+    normalized === "/member/" ||
+    normalized === "/member.html" ||
+    /^\/members\/[a-z0-9-]+\/?$/i.test(normalized)
+  ) {
+    normalized = "/member.html";
+  }
 
   if (normalized.endsWith(".mjs")) {
     return null;
@@ -94,6 +108,7 @@ function resolveAllowedStaticFile(rawPathname) {
 
   const isAllowed =
     normalized === "/index.html" ||
+    normalized === "/member.html" ||
     normalized.startsWith("/assets/") ||
     normalized.startsWith("/styles/") ||
     /^\/scripts\/[^/]+\.js$/.test(normalized);
