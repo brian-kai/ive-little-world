@@ -831,6 +831,294 @@ def main() -> int:
             log_pass("Full-page zero horizontal overflow verified on 390x844 and 375x667")
 
             mobile_ctx.close()
+
+            # ------------------------------------------------------------------
+            # F. Dedicated Six Member Profile Pages (/members/<id>) — Desktop & Mobile E2E
+            # ------------------------------------------------------------------
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.goto(base_url, wait_until="networkidle")
+
+            # 1. Homepage profile links & Dossier modal -> /members/yujin
+            expect(page.locator("#muses .muse-card__profile-link")).to_have_count(6)
+            page.locator("#muses").scroll_into_view_if_needed()
+            page.locator("#muses .muse-card").first.click()
+            expect(page.locator("#member-modal")).to_have_attribute("aria-hidden", "false")
+            expect(page.locator("#member-modal")).to_have_class(re.compile(r"\bis-open\b"))
+            page.locator("#dossier-profile-link").click()
+            expect(page).to_have_url(re.compile(r"/members/yujin$"))
+            page.wait_for_load_state("networkidle")
+            expect(page.locator("h1")).to_have_count(1)
+            expect(page.locator("h1#member-name-en")).to_have_text("AN YUJIN")
+            assert "安俞真" in page.title(), f"Expected '安俞真' in title, got {page.title()!r}"
+            log_pass("Homepage #muses profile links (6) and #dossier-profile-link navigate to /members/yujin")
+
+            # 2. All 6 member routes verification
+            member_expectations = [
+                ("yujin", "AN YUJIN", "安俞真"),
+                ("gaeul", "GAEUL", "金秋天"),
+                ("rei", "REI", "直井怜"),
+                ("wonyoung", "JANG WONYOUNG", "張員瑛"),
+                ("liz", "LIZ", "金志垣"),
+                ("leeseo", "LEESEO", "李賢瑞"),
+            ]
+            distinct_accents: set[str] = set()
+            for member_id, expected_en, expected_tc in member_expectations:
+                route_url = f"{origin_url}/members/{member_id}"
+                resp = page.goto(route_url, wait_until="networkidle")
+                assert resp is not None and resp.status == 200, f"Expected HTTP 200 for {route_url}, got {resp and resp.status}"
+                expect(page.locator("h1")).to_have_count(1)
+                expect(page.locator("h1#member-name-en")).to_have_text(expected_en)
+                assert expected_tc in page.title(), f"Expected {expected_tc!r} in title for {member_id}, got {page.title()!r}"
+
+                page.wait_for_function(
+                    f"""() => {{
+                        const img = document.getElementById('member-portrait-img');
+                        const src = img ? (img.getAttribute('src') || '') : '';
+                        return Boolean(
+                            img &&
+                            src.includes('/assets/images/members/{member_id}.jpg') &&
+                            img.complete &&
+                            img.naturalWidth > 0
+                        );
+                    }}""",
+                    timeout=10000,
+                )
+
+                accent = page.evaluate(
+                    "() => getComputedStyle(document.body).getPropertyValue('--member-accent').trim().toLowerCase()"
+                )
+                assert accent, f"Expected non-empty --member-accent for {member_id}"
+                distinct_accents.add(accent)
+
+                milestones = page.locator("#member-milestones-list .member-milestone")
+                milestone_count = milestones.count()
+                assert milestone_count >= 5, f"Expected >=5 milestones for {member_id}, got {milestone_count}"
+                for idx in range(milestone_count):
+                    assert milestones.nth(idx).inner_text().strip() != ""
+
+                credits = page.locator("#member-credits-list .member-credit-row")
+                credit_count = credits.count()
+                assert credit_count >= 4, f"Expected >=4 credit rows for {member_id}, got {credit_count}"
+                for idx in range(credit_count):
+                    assert credits.nth(idx).inner_text().strip() != ""
+
+                stages = page.locator("#member-stages-grid .member-stage-card")
+                expect(stages).to_have_count(2)
+                for idx in range(2):
+                    assert stages.nth(idx).inner_text().strip() != ""
+
+                minive_card = page.locator("#member-minive-card")
+                expect(minive_card).to_be_visible()
+                assert minive_card.inner_text().strip() != ""
+
+            assert len(distinct_accents) == 6, f"Expected 6 distinct --member-accent values, got {distinct_accents}"
+            log_pass("All 6 /members/<id> routes render with HTTP 200, portraits, distinct accents, milestones, credits, stages, and MINIVE")
+
+            # 3. #member-switcher SPA switching (pushState + popstate)
+            prev_url = page.url
+            prev_name = page.locator("#member-name-en").inner_text().strip()
+            page.evaluate("() => { window.__atelierSpaMarker = 'alive'; }")
+            page.locator('#member-switcher a[data-member-id="wonyoung"]').click()
+            expect(page).to_have_url(re.compile(r"/members/wonyoung$"))
+            expect(page.locator("#member-name-en")).to_have_text("JANG WONYOUNG")
+            page.wait_for_load_state("networkidle")
+            assert page.evaluate("() => window.__atelierSpaMarker") == "alive", "Expected pushState SPA transition without reload"
+
+            page.go_back()
+            expect(page).to_have_url(prev_url)
+            expect(page.locator("#member-name-en")).to_have_text(prev_name)
+            page.wait_for_load_state("networkidle")
+            assert page.evaluate("() => window.__atelierSpaMarker") == "alive", "Expected popstate restore without reload"
+            log_pass("#member-switcher SPA pushState switching and popstate go_back() verified")
+
+            # 4. Bias synchronization (/members/rei -> /)
+            page.goto(f"{origin_url}/members/rei", wait_until="networkidle")
+            bias_btn = page.locator("#member-bias-btn")
+            bias_btn.click()
+            expect(bias_btn).to_have_attribute("aria-pressed", "true")
+            expect(bias_btn).to_have_class(re.compile(r"\bis-active\b"))
+            expect(page.locator("#member-header-bias-badge")).to_contain_text("直井怜")
+
+            page.goto(base_url, wait_until="networkidle")
+            expect(page.locator("#bias-indicator-text")).to_contain_text("直井怜")
+            log_pass("Member Bias synchronization from /members/rei to homepage #bias-indicator-text verified")
+
+            # 5. Quote cycling (/members/liz)
+            page.goto(f"{origin_url}/members/liz", wait_until="networkidle")
+            quote_card = page.locator("#member-quote-card")
+            initial_quote_text = quote_card.inner_text().strip()
+            assert initial_quote_text != ""
+            page.locator("#member-next-quote-btn").click()
+            expect(quote_card).not_to_have_text(initial_quote_text)
+            assert quote_card.inner_text().strip() != ""
+            log_pass("Quote cycling via #member-next-quote-btn verified on /members/liz")
+
+            # 6. Live backend /api/letters integration on /members/gaeul & cross-view on /
+            gaeul_url = f"{origin_url}/members/gaeul"
+            page.goto(gaeul_url, wait_until="networkidle")
+            expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            expect(page.locator("#member-letters-sync-status")).to_contain_text("LIVE ARCHIVE")
+
+            gaeul_author = "E2E Gaeul DIVE"
+            gaeul_body = "秋天大姊〈Odd〉太迷人了，五週年快樂！"
+            page.locator("#member-letter-author").fill(gaeul_author)
+            page.locator("#member-letter-body").fill(gaeul_body)
+            expect(page.locator("#member-letter-char-count")).to_have_text(f"{len(gaeul_body)} / 260")
+            page.locator("#member-letter-submit").click()
+
+            created_card = page.locator("#member-letters-list .member-letter-card--own").first
+            expect(created_card).to_be_visible()
+            expect(created_card).to_contain_text(gaeul_author)
+            expect(created_card).to_contain_text(gaeul_body)
+            expect(created_card.locator(".delete-note-btn")).to_be_visible()
+            gaeul_letter_id = created_card.get_attribute("data-letter-id")
+            assert gaeul_letter_id, "Expected data-letter-id on created member letter"
+
+            page.reload(wait_until="networkidle")
+            expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            reloaded_gaeul_card = page.locator(
+                f'#member-letters-list .member-letter-card--own[data-letter-id="{gaeul_letter_id}"]'
+            )
+            expect(reloaded_gaeul_card).to_be_visible()
+            expect(reloaded_gaeul_card).to_contain_text(gaeul_author)
+            expect(reloaded_gaeul_card.locator(".delete-note-btn")).to_be_visible()
+
+            # Creator's letter starts liked (1); toggle off -> 0, then toggle on -> 1 and verify persistence across reload
+            gaeul_heart_btn = reloaded_gaeul_card.locator(".heart-btn")
+            expect(gaeul_heart_btn).to_have_attribute("aria-pressed", "true")
+            expect(gaeul_heart_btn).to_contain_text("1")
+            gaeul_heart_btn.click()
+            expect(gaeul_heart_btn).to_have_attribute("aria-pressed", "false")
+            expect(gaeul_heart_btn).to_contain_text("0")
+            gaeul_heart_btn.click()
+            expect(gaeul_heart_btn).to_have_attribute("aria-pressed", "true")
+            expect(gaeul_heart_btn).to_contain_text("1")
+
+            page.reload(wait_until="networkidle")
+            expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            persisted_heart_btn = page.locator(
+                f'#member-letters-list .member-letter-card--own[data-letter-id="{gaeul_letter_id}"] .heart-btn'
+            )
+            expect(persisted_heart_btn).to_have_attribute("aria-pressed", "true")
+            expect(persisted_heart_btn).to_contain_text("1")
+
+            # Verify letter appears on homepage / under #sanctuary #tab-letters filtered to gaeul
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-letters").click()
+            expect(page.locator("#letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            page.locator("#letter-filter-select").select_option("gaeul")
+            home_gaeul_note = page.locator(
+                f'#letters-wall-grid .letter-note[data-letter-id="{gaeul_letter_id}"]'
+            )
+            expect(home_gaeul_note).to_be_visible()
+            expect(home_gaeul_note).to_contain_text(gaeul_author)
+            expect(home_gaeul_note).to_contain_text(gaeul_body)
+
+            # Return to /members/gaeul, delete created letter, and verify persistence across reload
+            page.goto(gaeul_url, wait_until="networkidle")
+            expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            page.locator(
+                f'#member-letters-list .member-letter-card--own[data-letter-id="{gaeul_letter_id}"] .delete-note-btn'
+            ).click()
+            expect(
+                page.locator(
+                    f'#member-letters-list .member-letter-card[data-letter-id="{gaeul_letter_id}"]'
+                )
+            ).to_have_count(0)
+
+            page.reload(wait_until="networkidle")
+            expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            expect(
+                page.locator(
+                    f'#member-letters-list .member-letter-card[data-letter-id="{gaeul_letter_id}"]'
+                )
+            ).to_have_count(0)
+            log_pass("Live /api/letters submission, heart persistence, homepage sync, and deletion verified on /members/gaeul")
+
+            # 7. Touch-enabled Mobile E2E (390x844 and 375x667)
+            mobile_ctx_f = browser.new_context(
+                viewport={"width": 390, "height": 844},
+                has_touch=True,
+                is_mobile=True,
+            )
+            page_mf = mobile_ctx_f.new_page()
+            attach_network_and_error_guards(
+                page_mf,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+
+            page_mf.goto(base_url, wait_until="networkidle")
+            page_mf.locator("#mobile-menu-toggle").tap()
+            expect(page_mf.locator("#mobile-nav")).to_have_class(re.compile(r"\bis-open\b"))
+            drawer_pills = page_mf.locator("#mobile-nav .mobile-nav__muse-pill")
+            expect(drawer_pills).to_have_count(6)
+            wonyoung_pill = page_mf.locator('#mobile-nav .mobile-nav__muse-pill[href="/members/wonyoung"]')
+            wonyoung_pill.tap()
+            expect(page_mf).to_have_url(re.compile(r"/members/wonyoung$"))
+            page_mf.wait_for_load_state("networkidle")
+            expect(page_mf.locator("h1#member-name-en")).to_have_text("JANG WONYOUNG")
+            log_pass("Mobile drawer 6 member pills & touch tap navigation to /members/wonyoung verified")
+
+            member_sections = [
+                "#member-hero",
+                "#member-story",
+                "#member-music",
+                "#member-minive",
+                "#member-letters",
+                "#member-adjacent",
+                ".member-colophon",
+            ]
+            for vp_w, vp_h in [(390, 844), (375, 667)]:
+                page_mf.set_viewport_size({"width": vp_w, "height": vp_h})
+                page_mf.wait_for_timeout(150)
+
+                folio_box_m = page_mf.locator(".folio-bar").bounding_box()
+                assert (
+                    folio_box_m and folio_box_m["height"] <= 44
+                ), f"Mobile {vp_w}x{vp_h}: expected single-line .folio-bar <= 44px, got {folio_box_m}"
+
+                for sec_sel in member_sections:
+                    page_mf.locator(sec_sel).scroll_into_view_if_needed()
+                    assert_no_horizontal_overflow(page_mf, f"Member mobile {vp_w}x{vp_h} ({sec_sel})")
+
+                for target_sel in ["#member-bias-btn", "#member-next-quote-btn", "#member-letter-submit"]:
+                    btn_loc = page_mf.locator(target_sel)
+                    btn_loc.scroll_into_view_if_needed()
+                    box = btn_loc.bounding_box()
+                    assert (
+                        box and box["height"] >= 44
+                    ), f"Mobile {vp_w}x{vp_h}: expected {target_sel} height >= 44px, got {box}"
+
+                switcher_pills = page_mf.locator("#member-switcher a")
+                expect(switcher_pills).to_have_count(6)
+                for idx in range(6):
+                    pill_box = switcher_pills.nth(idx).bounding_box()
+                    assert (
+                        pill_box and pill_box["height"] >= 44
+                    ), f"Mobile {vp_w}x{vp_h}: expected #member-switcher a[{idx}] height >= 44px, got {pill_box}"
+
+                letter_input_fonts = page_mf.evaluate(
+                    """() => ['member-letter-author', 'member-letter-body'].map(
+                        id => parseFloat(getComputedStyle(document.getElementById(id)).fontSize)
+                    )"""
+                )
+                assert all(
+                    sz >= 16 for sz in letter_input_fonts
+                ), f"Mobile {vp_w}x{vp_h}: expected >=16px font-size on member letter inputs, got {letter_input_fonts}"
+
+                page_mf.evaluate("() => window.scrollTo(0, 720)")
+                page_mf.wait_for_function("() => window.scrollY > 500", timeout=5000)
+                expect(page_mf.locator("#member-back-to-top")).to_be_visible()
+                page_mf.locator("#member-back-to-top").tap()
+                page_mf.wait_for_function("() => window.scrollY < 100", timeout=5000)
+
+            mobile_ctx_f.close()
+            log_pass("Touch-enabled mobile E2E on /members/wonyoung passed at 390x844 & 375x667")
+
             browser.close()
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"

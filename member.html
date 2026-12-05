@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>安俞真 AN YUJIN — ATELIER IVE 五週年人物專誌</title>
+  <meta
+    name="description"
+    content="ATELIER IVE 五週年人物專誌：深入探索安俞真、金秋天、直井怜、張員瑛、Liz 與李賢瑞的舞台敘事、個人獨唱、詞曲創作、MINIVE 與 DIVE 手寫短箋牆。"
+  />
+  <meta property="og:title" content="ATELIER IVE — 六位繆思五週年人物專誌" />
+  <meta
+    property="og:description"
+    content="從 ELEVEN 到 REVIVE+ 與 Looks Can Kill，以法式紙本雜誌美學典藏每位 IVE 成員的個人星光。"
+  />
+  <meta property="og:type" content="profile" />
+  <meta name="theme-color" content="#FAF7F2" />
+
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link
+    rel="preload"
+    href="/assets/fonts/cormorant-garamond/cormorant-garamond-010.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link
+    rel="preload"
+    href="/assets/fonts/cormorant-garamond/cormorant-garamond-005.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link
+    rel="preload"
+    href="/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-004.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link rel="stylesheet" href="/styles/fonts.css" />
+  <link rel="stylesheet" href="/styles/main.css" />
+  <link rel="stylesheet" href="/styles/member-page.css" />
+  <link rel="stylesheet" href="/styles/mobile-ux.css" />
+</head>
+<body class="member-page" data-member-id="yujin">
+  <a href="#main-content" class="sr-only">跳至主要內容</a>
+
+  <!-- Top Editorial Folio Strip -->
+  <div class="folio-bar">
+    <div class="container folio-bar__inner">
+      <span id="member-folio-no">MONOGRAPH I — ATELIER IVE ARCHIVE</span>
+      <span class="folio-bar__meta-desktop">EST. 2021.12.01 · LES SIX MUSES COLLECTOR'S DOSSIER</span>
+      <span class="folio-bar__counter" id="member-debut-counter">D+1830 WITH DIVE</span>
+    </div>
+  </div>
+
+  <!-- Sticky Member Monograph Masthead -->
+  <header class="member-masthead" id="member-masthead">
+    <div class="container member-masthead__inner">
+      <a href="/" class="member-masthead__back" aria-label="返回 ATELIER IVE 主雜誌封面">
+        <span aria-hidden="true">←</span> ATELIER <em>IVE</em>
+      </a>
+
+      <nav class="member-switcher" id="member-switcher" aria-label="切換六位繆思個人專誌">
+        <a href="/members/yujin" class="member-switcher__pill is-active" data-member-id="yujin" aria-current="page">YUJIN · 安俞真</a>
+        <a href="/members/gaeul" class="member-switcher__pill" data-member-id="gaeul">GAEUL · 金秋天</a>
+        <a href="/members/rei" class="member-switcher__pill" data-member-id="rei">REI · 直井怜</a>
+        <a href="/members/wonyoung" class="member-switcher__pill" data-member-id="wonyoung">WONYOUNG · 張員瑛</a>
+        <a href="/members/liz" class="member-switcher__pill" data-member-id="liz">LIZ · 金志垣</a>
+        <a href="/members/leeseo" class="member-switcher__pill" data-member-id="leeseo">LEESEO · 李賢瑞</a>
+      </nav>
+
+      <div class="member-masthead__bias-badge" id="member-header-bias-badge" aria-live="polite">
+        MY BIAS · 張員瑛
+      </div>
+    </div>
+    <div class="member-masthead__progress" id="member-reading-progress" aria-hidden="true"></div>
+  </header>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         I. HERO MONOGRAPH SPREAD
+         ==================================================================== -->
+    <section class="member-hero" id="member-hero" aria-labelledby="member-name-en">
+      <div class="container member-hero__grid">
+        <div class="member-hero__editorial">
+          <div class="member-hero__eyebrow" id="member-eyebrow">
+            MONOGRAPH I · ☉ Soleil · 晨光
+          </div>
+
+          <h1 class="member-hero__title" id="member-name-en">AN YUJIN</h1>
+          <div class="member-hero__native" id="member-name-native">安俞真 · 안유진 · Leader · Vocalist · Dancer</div>
+          <div class="member-hero__french" id="member-french-title">Le Soleil · 晨光領航者</div>
+
+          <blockquote class="member-hero__quote" id="member-hero-quote">
+            「無論走到哪個舞台，只要聽見 DIVE 的聲音，就能重新找回最篤定的光芒。」
+          </blockquote>
+
+          <div class="member-facts-grid" id="member-facts-grid" aria-label="成員檔案基本資料"></div>
+
+          <div class="member-hero__actions">
+            <button type="button" id="member-bias-btn" aria-pressed="false">
+              ☆ 設為我的本命 Bias
+            </button>
+            <a href="#member-letters" id="member-write-letter-cta">
+              寫短箋給安俞真 ↓
+            </a>
+            <button type="button" id="member-chord-btn">
+              ♪ 聆聽專屬沙龍和弦
+            </button>
+          </div>
+        </div>
+
+        <figure class="member-portrait" id="member-portrait-figure">
+          <div class="member-portrait__frame">
+            <div class="member-portrait__img-wrap">
+              <img
+                class="member-portrait__img"
+                id="member-portrait-img"
+                src="/assets/images/members/yujin.jpg"
+                alt="IVE 隊長安俞真（An Yujin）出席 FENDI 活動時尚寫真"
+                fetchpriority="high"
+              />
+            </div>
+            <figcaption class="member-portrait__meta">
+              <div class="member-portrait__credit" id="member-portrait-credit">
+                Champagne Amber 香檳琥珀 · Photo via Wikimedia Commons (CC BY 3.0)
+              </div>
+              <div class="member-portrait__seal" id="member-portrait-seal" aria-hidden="true"></div>
+            </figcaption>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         II. EDITORIAL STORY, STYLE NOTES & 2021–2026 MILESTONES
+         ==================================================================== -->
+    <section class="member-story" id="member-story" aria-labelledby="member-story-heading">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="kicker">CHAPTER I · EDITORIAL MONOGRAPH</div>
+            <h2 class="section-header__title" id="member-story-heading">
+              PORTRAIT ESSAY <span>人物深度專訪與五年里程碑</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            從初冬序幕到五週年星冕，循著時間軸與策展人筆記，細讀她在舞台內外的姿態與成長。
+          </p>
+        </div>
+
+        <div class="member-story__grid">
+          <div class="member-bio" id="member-bio-body"></div>
+          <div class="member-style-grid" id="member-style-notes" aria-label="美學與舞台風格註記"></div>
+          <ol class="member-milestones" id="member-milestones-list" aria-label="2021–2026 個人編年里程碑"></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         III. SOLO DISCOGRAPHY, CREDITS & CURATED STAGES (DARK SALON BAND)
+         ==================================================================== -->
+    <section class="member-music" id="member-music" aria-labelledby="member-music-heading">
+      <div class="container">
+        <div class="section-header section-header--dark">
+          <div>
+            <div class="kicker">CHAPTER II · SOLO DISCOGRAPHY &amp; STAGES</div>
+            <h2 class="section-header__title" id="member-music-heading">
+              SALON &amp; SCÈNE <span>二專個人曲、詞曲創作與舞台</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            收錄《REVIVE+》專屬獨唱導聆、親筆參與詞曲的作品年表，以及她最閃耀的代表巡演現場。
+          </p>
+        </div>
+
+        <div class="member-solo-feature" id="member-solo-stage"></div>
+
+        <h3 class="kicker" style="margin: clamp(2.2rem, 4vw, 3rem) 0 -1.25rem;">SONGWRITING &amp; CREDITS · 詞曲創作與代表錄音</h3>
+        <div class="member-credits-list" id="member-credits-list"></div>
+
+        <h3 class="kicker" style="margin: clamp(2.4rem, 4.5vw, 3.4rem) 0 -1.25rem;">LA GALERIE DE SCÈNE · 代表巡演與紀念舞台</h3>
+        <div class="member-stages-grid" id="member-stages-grid"></div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         IV. MINIVE ARCHIVE, QUOTE DECK & ATELIER NOTES
+         ==================================================================== -->
+    <section class="member-minive" id="member-minive" aria-labelledby="member-minive-heading">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="kicker">CHAPTER III · MINIVE &amp; CURATOR NOTES</div>
+            <h2 class="section-header__title" id="member-minive-heading">
+              MINIVE &amp; MOTIFS <span>官方夥伴、經典語錄與策展手札</span>
+            </h2>
+          </div>
+          <p class="section-header__note">
+            收藏專屬 MINIVE 角色檔案與代表徽記，並翻閱只屬於她的靈感語錄與沙龍小記。
+          </p>
+        </div>
+
+        <div class="member-minive__grid">
+          <article class="minive-plate" id="member-minive-card"></article>
+
+          <div class="member-quote-deck">
+            <div class="member-quote-card" id="member-quote-card" aria-live="polite"></div>
+            <button type="button" id="member-next-quote-btn">
+              換一則語錄 · NEXT QUOTE ↻
+            </button>
+          </div>
+
+          <div class="member-atelier-notes" id="member-atelier-notes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         V. LIVE MEMBER LETTERS WALL
+         ==================================================================== -->
+    <section class="member-letters" id="member-letters" aria-labelledby="member-letters-heading">
+      <div class="container">
+        <div class="section-header member-letters__header">
+          <div>
+            <div class="kicker">CHAPTER IV · LETTRES À LA MUSE</div>
+            <h2 class="section-header__title" id="member-letters-heading">
+              給安俞真的五週年短箋牆
+            </h2>
+          </div>
+          <span class="letters-status-pill is-offline" id="member-letters-sync-status" aria-live="polite">
+            LOCAL ARCHIVE · 連線同步中…
+          </span>
+        </div>
+
+        <div class="member-letters__scope" role="group" aria-label="短箋顯示範圍">
+          <button type="button" class="is-active" id="member-letters-scope-member" aria-pressed="true">
+            專屬給她的短箋
+          </button>
+          <button type="button" id="member-letters-scope-all" aria-pressed="false">
+            包含 OT6 全團祝福
+          </button>
+        </div>
+
+        <div class="member-letters__layout">
+          <form class="member-letter-form" id="member-letter-form">
+            <div class="letters-honeypot" aria-hidden="true">
+              <label for="member-letter-website">Website</label>
+              <input
+                type="text"
+                id="member-letter-website"
+                name="website"
+                tabindex="-1"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="field">
+              <label class="field__label" for="member-letter-author">你的署名 Your Name</label>
+              <input
+                type="text"
+                id="member-letter-author"
+                class="field__input"
+                maxlength="24"
+                placeholder="例如：台北的 DIVE"
+              />
+            </div>
+
+            <div class="field">
+              <div class="letters-field-head">
+                <label class="field__label" for="member-letter-body">給她的祝福 Message</label>
+                <span class="letters-char-count" id="member-letter-char-count" aria-live="polite">0 / 260</span>
+              </div>
+              <textarea
+                id="member-letter-body"
+                class="field__textarea"
+                maxlength="260"
+                placeholder="寫下想對她說的五週年祝福、最喜歡的舞台片段或個人曲記憶……"
+                required
+              ></textarea>
+            </div>
+
+            <button type="submit" id="member-letter-submit">
+              封緘並貼上短箋牆 →
+            </button>
+            <p class="letters-storage-note" id="member-letters-storage-note">
+              短箋會同步至 ATELIER IVE 共享手札牆，與主頁「DIVE 手札」即時互通。
+            </p>
+          </form>
+
+          <div class="member-letters__wall">
+            <div class="member-letters__list" id="member-letters-list" aria-live="polite"></div>
+            <p class="member-letters__empty" id="member-letters-empty" hidden>
+              目前還沒有寫給她的短箋，成為第一位在五週年為她留下祝福的 DIVE 吧。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         VI. ADJACENT NAVIGATION & ALL-MEMBER DIRECTORY STRIP
+         ==================================================================== -->
+    <section class="member-adjacent" id="member-adjacent" aria-label="其他成員人物專誌導覽">
+      <div class="container">
+        <div class="member-adjacent__grid">
+          <a href="/members/leeseo" class="member-adjacent-card" id="member-prev-card" data-member-id="leeseo">
+            <span class="member-adjacent-card__dir">← PREVIOUS MUSE</span>
+            <strong class="member-adjacent-card__name">LEESEO</strong>
+            <span class="member-adjacent-card__sub">李賢瑞 · L'Étoile</span>
+          </a>
+
+          <a href="/members/gaeul" class="member-adjacent-card" id="member-next-card" data-member-id="gaeul">
+            <span class="member-adjacent-card__dir">NEXT MUSE →</span>
+            <strong class="member-adjacent-card__name">GAEUL</strong>
+            <span class="member-adjacent-card__sub">金秋天 · L'Automne</span>
+          </a>
+        </div>
+
+        <nav class="member-directory-strip" id="member-directory-strip" aria-label="六位成員專誌目錄"></nav>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       COLOPHON FOOTER
+       ====================================================================== -->
+  <footer class="colophon member-colophon">
+    <div class="container">
+      <div class="colophon__top">
+        <div>
+          <p class="colophon__logo">ATELIER <em>IVE</em></p>
+          <p class="colophon__desc">
+            一座以紙本雜誌美學與靜謐沙龍為靈感打造的 IVE 五週年非官方粉絲典藏空間。從 2021.12.01 至今，與全世界 DIVE 一同珍藏六位女孩的閃耀時刻。
+          </p>
+          <p style="margin: 1rem 0 0; font-size: 0.82rem;">
+            <a href="/" class="btn-editorial-sm">← 返回五週年主雜誌封面</a>
+          </p>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">LES SIX MUSES · 個人專誌</h3>
+          <ul class="colophon__links">
+            <li><a href="/members/yujin" data-member-id="yujin">I. AN YUJIN · 安俞真</a></li>
+            <li><a href="/members/gaeul" data-member-id="gaeul">II. GAEUL · 金秋天</a></li>
+            <li><a href="/members/rei" data-member-id="rei">III. REI · 直井怜</a></li>
+            <li><a href="/members/wonyoung" data-member-id="wonyoung">IV. JANG WONYOUNG · 張員瑛</a></li>
+            <li><a href="/members/liz" data-member-id="liz">V. LIZ · 金志垣</a></li>
+            <li><a href="/members/leeseo" data-member-id="leeseo">VI. LEESEO · 李賢瑞</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">OFFICIAL CHANNELS · 官方連結</h3>
+          <ul class="colophon__links">
+            <li><a href="https://www.youtube.com/@IVEstarship" target="_blank" rel="noopener noreferrer">YouTube Official ↗</a></li>
+            <li><a href="https://www.instagram.com/ivestarship/" target="_blank" rel="noopener noreferrer">Instagram @ivestarship ↗</a></li>
+            <li><a href="https://x.com/IVEstarship" target="_blank" rel="noopener noreferrer">X (Twitter) @IVEstarship ↗</a></li>
+            <li><a href="https://ive-official.com/" target="_blank" rel="noopener noreferrer">IVE Official Website ↗</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="colophon__bottom">
+        <span>ATELIER IVE · LES SIX MUSES MONOGRAPHS — FAN-CURATED EDITORIAL ARCHIVE · PORTRAITS VIA WIKIMEDIA COMMONS (CC BY 3.0 / 4.0)</span>
+        <a href="#main-content">BACK TO TOP ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Floating Mobile Back-to-Top Pill -->
+  <button
+    type="button"
+    class="mobile-back-to-top"
+    id="member-back-to-top"
+    aria-label="回到頁面頂端"
+    hidden
+  >
+    ↑ TOP
+  </button>
+
+  <!-- Editorial Toast Notification -->
+  <div class="toast" id="atelier-toast" role="status" aria-live="polite"></div>
+
+  <script src="/scripts/data.js"></script>
+  <script src="/scripts/stage-data.js"></script>
+  <script src="/scripts/member-profiles-data.js"></script>
+  <script src="/scripts/member-page.js"></script>
+</body>
+</html>

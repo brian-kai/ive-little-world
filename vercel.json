@@ -4,6 +4,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": ".",
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/members/:id", "destination": "/member.html" },
+    { "source": "/members/:id/", "destination": "/member.html" }
+  ],
   "headers": [
     {
       "source": "/assets/fonts/(.*)",

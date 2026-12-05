@@ -276,10 +276,11 @@
       .map((m) => {
         const isBias = state.biasId === m.id;
         return `
-          <button
-            type="button"
+          <article
             class="muse-card ${isBias ? "is-bias" : ""}"
             data-member-id="${m.id}"
+            tabindex="0"
+            role="button"
             aria-label="閱讀 ${escapeHtml(m.nameTc)} ${escapeHtml(m.nameEn)} 人物誌"
           >
             <div
@@ -310,20 +311,46 @@
               </div>
               <p class="muse-card__role">${escapeHtml(m.roleTc)}</p>
               <div class="muse-card__cta">
-                <span>OPEN DOSSIER · 展開人物誌</span>
-                <span aria-hidden="true">→</span>
+                <span>OPEN DOSSIER · 快速預覽</span>
+                <a
+                  href="/members/${m.id}"
+                  class="muse-card__profile-link"
+                  aria-label="前往 ${escapeHtml(m.nameTc)} 完整個人專頁"
+                >個人專頁 ↗</a>
               </div>
             </div>
-          </button>
+          </article>
         `;
       })
       .join("");
 
     grid.querySelectorAll(".muse-card").forEach((card) => {
-      card.addEventListener("click", () => {
+      const openCardDossier = () => {
         const id = card.getAttribute("data-member-id");
         const index = DATA.members.findIndex((m) => m.id === id);
         if (index >= 0) openMemberModal(index);
+      };
+
+      const profileLink = card.querySelector(".muse-card__profile-link");
+      if (profileLink) {
+        profileLink.addEventListener("click", (e) => {
+          e.stopPropagation();
+        });
+      }
+
+      card.addEventListener("click", (e) => {
+        if (e.target && e.target.closest && e.target.closest(".muse-card__profile-link")) {
+          return;
+        }
+        openCardDossier();
+      });
+
+      card.addEventListener("keydown", (e) => {
+        if (e.target !== card) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openCardDossier();
+        }
       });
     });
 
@@ -437,6 +464,7 @@
         <button type="button" class="${isBias ? "btn-outline" : "btn-primary"}" id="dossier-bias-btn">
           ${isBias ? "★ 已收藏為我的本命 Bias" : "☆ 設為我的本命 Bias"}
         </button>
+        <a href="/members/${m.id}" class="btn-outline dossier__profile-link" id="dossier-profile-link">進入完整個人專頁 →</a>
         <div class="dossier__nav-group">
           <button type="button" class="btn-editorial-sm" id="dossier-prev-btn" aria-label="上一位成員">← PREV</button>
           <button type="button" class="btn-editorial-sm" id="dossier-next-btn" aria-label="下一位成員">NEXT →</button>
