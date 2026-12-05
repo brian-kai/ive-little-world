@@ -8,6 +8,13 @@ const {
   handleOptions
 } = require("../../_lib/http");
 const { getRateLimitConfig } = require("../../_lib/rate-limit");
+const {
+  isValidLetterId,
+  isUrlTooLong,
+  verifySameOriginRequest,
+  verifyClientHeader,
+  applyRateLimitHeaders
+} = require("../../_lib/security");
 const { getStore } = require("../../_lib/store");
 const { validateDeviceToken, hashIdentifier } = require("../../_lib/validation");
 
@@ -19,6 +26,20 @@ module.exports = async function handler(req, res) {
   try {
     if (handleOptions(req, res, ALLOWED_METHODS)) {
       return;
+    }
+
+    if (isUrlTooLong(req)) {
+      return sendError(res, 414, "URI_TOO_LONG", "請求網址長度超過上限");
+    }
+
+    const originCheck = verifySameOriginRequest(req);
+    if (!originCheck.ok) {
+      return sendError(res, originCheck.status, originCheck.code, originCheck.message);
+    }
+
+    const clientCheck = verifyClientHeader(req);
+    if (!clientCheck.ok) {
+      return sendError(res, clientCheck.status, clientCheck.code, clientCheck.message);
     }
 
     const method = String(req.method || "").toUpperCase();
@@ -44,7 +65,7 @@ module.exports = async function handler(req, res) {
     }
 
     const id = getLetterIdFromRequest(req);
-    if (!id) {
+    if (!id || !isValidLetterId(id)) {
       return sendError(res, 400, "INVALID_ID", "無效的短箋編號");
     }
 
@@ -58,8 +79,8 @@ module.exports = async function handler(req, res) {
       limit: rlConfig.limit,
       windowSec: rlConfig.windowSec
     });
-
     if (!rl.allowed) {
+      applyRateLimitHeaders(res, rl, rlConfig.limit);
       return sendError(
         res,
         429,
@@ -68,6 +89,32 @@ module.exports = async function handler(req, res) {
         { "Retry-After": String(rl.retryAfterSec) }
       );
     }
+
+    const rlIpConfig = getRateLimitConfig("likeIp");
+    const rlIp = await store.checkRateLimit({
+      key: `like-ip:${ipHash}`,
+      limit: rlIpConfig.limit,
+      windowSec: rlIpConfig.windowSec
+    });
+    if (!rlIp.allowed) {
+      applyRateLimitHeaders(res, rlIp, rlIpConfig.limit);
+      return sendError(
+        res,
+        429,
+        "RATE_LIMITED",
+        "操作太頻繁，請稍候再試",
+        { "Retry-After": String(rlIp.retryAfterSec) }
+      );
+    }
+
+    const useIpHeader =
+      rlIp.remaining < rl.remaining ||
+      (rlIp.remaining === rl.remaining && rlIpConfig.limit < rlConfig.limit);
+    applyRateLimitHeaders(
+      res,
+      useIpHeader ? rlIp : rl,
+      useIpHeader ? rlIpConfig.limit : rlConfig.limit
+    );
 
     const result = await store.toggleLike({ id, voterHash });
 

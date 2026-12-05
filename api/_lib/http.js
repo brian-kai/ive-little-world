@@ -12,6 +12,12 @@ function createHttpError(statusCode, code, message) {
 function setStandardHeaders(res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  res.setHeader("Vary", "Origin");
   res.setHeader("Content-Type", "application/json; charset=utf-8");
 }
 
@@ -207,23 +213,43 @@ function getDeviceToken(req) {
   return getHeader(req, "x-atelier-device-token");
 }
 
+function sanitizeIp(raw) {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/[\u0000-\u001F\u007F-\u009F\s]+/g, "").slice(0, 64);
+}
+
 function getClientIp(req) {
+  const vff = getHeader(req, "x-vercel-forwarded-for");
+  if (vff) {
+    const parts = vff
+      .split(",")
+      .map((part) => sanitizeIp(part))
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
+  }
+
+  const cfIp = sanitizeIp(getHeader(req, "cf-connecting-ip"));
+  if (cfIp) return cfIp;
+
+  const realIp = sanitizeIp(getHeader(req, "x-real-ip"));
+  if (realIp) return realIp;
+
   const xff = getHeader(req, "x-forwarded-for");
   if (xff) {
     const first = xff
       .split(",")
-      .map((part) => part.trim())
+      .map((part) => sanitizeIp(part))
       .find(Boolean);
     if (first) return first;
   }
 
-  const realIp = getHeader(req, "x-real-ip");
-  if (realIp) return realIp;
-
-  const remote =
+  const remote = sanitizeIp(
     (req && req.socket && req.socket.remoteAddress) ||
-    (req && req.connection && req.connection.remoteAddress) ||
-    "";
+      (req && req.connection && req.connection.remoteAddress) ||
+      ""
+  );
   return remote || "unknown";
 }
 
@@ -245,6 +271,7 @@ module.exports = {
   sendJson,
   sendError,
   readJsonBody,
+  getHeader,
   getQueryParams,
   getLetterIdFromRequest,
   getDeviceToken,

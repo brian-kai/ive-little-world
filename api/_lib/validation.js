@@ -33,12 +33,15 @@ function hashIdentifier(value, secret) {
     .digest("hex");
 }
 
+const ZERO_WIDTH_AND_BIDI_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+
 function sanitizeText(str, options = {}) {
   if (typeof str !== "string") return "";
 
   const { maxLength, allowNewlines = false } = options;
 
   let text = str.replace(/\r\n?/g, "\n");
+  text = text.replace(ZERO_WIDTH_AND_BIDI_REGEX, "");
   if (allowNewlines) {
     text = text.replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, "");
     text = text.replace(/\n{3,}/g, "\n\n");
@@ -58,6 +61,18 @@ function sanitizeText(str, options = {}) {
   return text;
 }
 
+function detectSuspiciousContent(text) {
+  if (typeof text !== "string" || !text) return false;
+  const normalized = text.replace(ZERO_WIDTH_AND_BIDI_REGEX, "");
+  if (/<script/i.test(normalized)) return true;
+  if (/javascript:/i.test(normalized)) return true;
+  if (/data:text\/html/i.test(normalized)) return true;
+  if (/\bon(?:error|load|click|mouseover|focus)\s*=/i.test(normalized)) return true;
+  const urlMatches = normalized.match(/(?:https?:\/\/|www\.)\S+/gi);
+  if (urlMatches && urlMatches.length >= 2) return true;
+  return false;
+}
+
 function validateLetterInput(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return {
@@ -68,7 +83,11 @@ function validateLetterInput(payload) {
     };
   }
 
-  if (typeof payload.website === "string" && payload.website.trim().length > 0) {
+  if (
+    payload.website !== undefined &&
+    payload.website !== null &&
+    (typeof payload.website !== "string" || payload.website.trim().length > 0)
+  ) {
     return {
       ok: false,
       status: 400,
@@ -138,6 +157,15 @@ function validateLetterInput(payload) {
       status: 400,
       code: "VALIDATION_ERROR",
       message: `短箋內容不可超過 ${LIMITS.bodyMax} 個字元`
+    };
+  }
+
+  if (detectSuspiciousContent(cleanedAuthor) || detectSuspiciousContent(body)) {
+    return {
+      ok: false,
+      status: 400,
+      code: "SPAM_DETECTED",
+      message: "偵測到疑似廣告或異常腳本內容，請移除後再試"
     };
   }
 
@@ -212,6 +240,7 @@ module.exports = {
   validateDeviceToken,
   hashIdentifier,
   sanitizeText,
+  detectSuspiciousContent,
   validateLetterInput,
   parseListQuery,
   formatDisplayDate

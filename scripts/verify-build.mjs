@@ -450,7 +450,7 @@ if (!fs.existsSync(constantsPath)) {
   }
 }
 
-// 7. Validate vercel.json syntax, installCommand, and /members/:id rewrite configuration
+// 7. Validate vercel.json syntax, installCommand, /members/:id rewrite, redirects, and security headers
 const vercelJsonPath = path.join(ROOT, "vercel.json");
 if (!fs.existsSync(vercelJsonPath)) {
   addError("Missing vercel.json");
@@ -471,8 +471,67 @@ if (!fs.existsSync(vercelJsonPath)) {
     if (!hasMemberRewrite) {
       addError('vercel.json must include a rewrite from "/members/:id" to "/member.html"');
     }
+
+    const requiredRedirects = ["/package.json", "/tests/:path*", "/scripts/:name.mjs"];
+    if (!Array.isArray(vercelCfg.redirects)) {
+      addError('vercel.json must include a "redirects" array protecting internal files');
+    } else {
+      for (const reqSource of requiredRedirects) {
+        const hasRule = vercelCfg.redirects.some(
+          (rule) =>
+            rule &&
+            rule.source === reqSource &&
+            typeof rule.destination === "string" &&
+            rule.destination.length > 0
+        );
+        if (!hasRule) {
+          addError(`vercel.json redirects must protect "${reqSource}"`);
+        }
+      }
+    }
+
+    const globalHeaderRule = Array.isArray(vercelCfg.headers)
+      ? vercelCfg.headers.find(
+          (rule) => rule && rule.source === "/(.*)" && Array.isArray(rule.headers)
+        )
+      : null;
+
+    if (!globalHeaderRule) {
+      addError('vercel.json must include a global "/(.*)" header rule');
+    } else {
+      const headerMap = new Map();
+      for (const h of globalHeaderRule.headers) {
+        if (h && typeof h.key === "string" && typeof h.value === "string") {
+          headerMap.set(h.key.toLowerCase(), h.value.trim());
+        }
+      }
+      const requiredHeaders = [
+        "Content-Security-Policy",
+        "X-Frame-Options",
+        "X-Content-Type-Options",
+        "Referrer-Policy",
+        "Permissions-Policy"
+      ];
+      for (const headerName of requiredHeaders) {
+        const val = headerMap.get(headerName.toLowerCase());
+        if (!val) {
+          addError(`vercel.json "/(.*)" rule must define non-empty "${headerName}" header`);
+        }
+      }
+    }
   } catch (err) {
     addError(`Invalid JSON in vercel.json: ${err.message}`);
+  }
+}
+
+// 8. Verify robots.txt exists at repo root and disallows /api/
+const robotsTxtPath = path.join(ROOT, "robots.txt");
+if (!fs.existsSync(robotsTxtPath) || !fs.statSync(robotsTxtPath).isFile()) {
+  addError("Missing robots.txt at repository root");
+} else {
+  const robotsText = fs.readFileSync(robotsTxtPath, "utf8");
+  if (!/^Disallow:\s*\/api\/\s*$/m.test(robotsText)) {
+    addError('robots.txt must contain "Disallow: /api/"');
   }
 }
 
@@ -485,5 +544,5 @@ if (errors.length > 0) {
 }
 
 console.log(
-  `Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, HTML IDs (${htmlIdSummary.join(", ")}), ${cssFiles.length} CSS files, vercel.json, and all data cross-references verified.`
+  `Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, HTML IDs (${htmlIdSummary.join(", ")}), ${cssFiles.length} CSS files, vercel.json, robots.txt, and all data cross-references verified.`
 );

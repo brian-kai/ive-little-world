@@ -1,9 +1,60 @@
 "use strict";
 
 const DEFAULTS = Object.freeze({
-  post: Object.freeze({ maxEnv: "ATELIER_RATE_LIMIT_POST_MAX", maxDefault: 6, winEnv: "ATELIER_RATE_LIMIT_POST_WINDOW_SEC", winDefault: 600 }),
-  like: Object.freeze({ maxEnv: "ATELIER_RATE_LIMIT_LIKE_MAX", maxDefault: 60, winEnv: "ATELIER_RATE_LIMIT_LIKE_WINDOW_SEC", winDefault: 60 }),
-  delete: Object.freeze({ maxEnv: "ATELIER_RATE_LIMIT_DELETE_MAX", maxDefault: 20, winEnv: "ATELIER_RATE_LIMIT_DELETE_WINDOW_SEC", winDefault: 60 })
+  post: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_POST_MAX",
+    maxDefault: 6,
+    winEnv: "ATELIER_RATE_LIMIT_POST_WINDOW_SEC",
+    winDefault: 600
+  }),
+  postIp: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_POST_IP_MAX",
+    maxDefault: 12,
+    winEnv: "ATELIER_RATE_LIMIT_POST_IP_WINDOW_SEC",
+    winDefault: 600,
+    parent: "post",
+    minIpDefault: 12
+  }),
+  like: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_LIKE_MAX",
+    maxDefault: 60,
+    winEnv: "ATELIER_RATE_LIMIT_LIKE_WINDOW_SEC",
+    winDefault: 60
+  }),
+  likeIp: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_LIKE_IP_MAX",
+    maxDefault: 90,
+    winEnv: "ATELIER_RATE_LIMIT_LIKE_IP_WINDOW_SEC",
+    winDefault: 60,
+    parent: "like",
+    minIpDefault: 90
+  }),
+  delete: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_DELETE_MAX",
+    maxDefault: 20,
+    winEnv: "ATELIER_RATE_LIMIT_DELETE_WINDOW_SEC",
+    winDefault: 60
+  }),
+  deleteIp: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_DELETE_IP_MAX",
+    maxDefault: 30,
+    winEnv: "ATELIER_RATE_LIMIT_DELETE_IP_WINDOW_SEC",
+    winDefault: 60,
+    parent: "delete",
+    minIpDefault: 30
+  }),
+  read: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_READ_MAX",
+    maxDefault: 120,
+    winEnv: "ATELIER_RATE_LIMIT_READ_WINDOW_SEC",
+    winDefault: 60
+  }),
+  health: Object.freeze({
+    maxEnv: "ATELIER_RATE_LIMIT_HEALTH_MAX",
+    maxDefault: 60,
+    winEnv: "ATELIER_RATE_LIMIT_HEALTH_WINDOW_SEC",
+    winDefault: 60
+  })
 });
 
 function parsePositiveInt(raw, fallback) {
@@ -14,6 +65,15 @@ function parsePositiveInt(raw, fallback) {
 
 function getRateLimitConfig(action) {
   const spec = DEFAULTS[action] || DEFAULTS.like;
+  if (spec.parent) {
+    const parentConfig = getRateLimitConfig(spec.parent);
+    const maxFallback = Math.max(spec.minIpDefault, parentConfig.limit);
+    const winFallback = parentConfig.windowSec || spec.winDefault;
+    return {
+      limit: parsePositiveInt(process.env[spec.maxEnv], maxFallback),
+      windowSec: parsePositiveInt(process.env[spec.winEnv], winFallback)
+    };
+  }
   return {
     limit: parsePositiveInt(process.env[spec.maxEnv], spec.maxDefault),
     windowSec: parsePositiveInt(process.env[spec.winEnv], spec.winDefault)

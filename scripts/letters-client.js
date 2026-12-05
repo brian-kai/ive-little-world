@@ -11,8 +11,13 @@
   const LOCAL_LIKED_KEY = "atelier_ive_liked_v1";
 
   const DEFAULT_PAGE_LIMIT = 50;
+  const MAX_AUTHOR_CHARS = 24;
   const MAX_BODY_CHARS = 260;
   const MIN_BODY_CHARS = 4;
+  const INVISIBLE_BIDI_REGEX = /[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+  const ATELIER_CLIENT_HEADER = "atelier-ive-web";
+  const DEFAULT_SECURITY_BADGE_TEXT =
+    "⛨ 同源 API 防護 · 頻率限制 · 匿名雜湊驗證已啟用";
   const TOKEN_REGEX = /^[A-Za-z0-9_-]{16,128}$/;
   const TOKEN_ALPHABET =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
@@ -349,6 +354,129 @@
     return filtered.map((entry) => entry.item);
   }
 
+  function hasSuspiciousClientContent(text) {
+    if (typeof text !== "string" || !text) return false;
+    if (/<script/i.test(text)) return true;
+    if (/javascript\s*:/i.test(text)) return true;
+    if (/data\s*:\s*text\/html/i.test(text)) return true;
+    if (/\bon(?:error|load|click|mouseover|focus)\s*=/i.test(text)) return true;
+    const urlMatches = text.match(/(?:https?:\/\/|www\.)\S+/gi);
+    if (urlMatches && urlMatches.length >= 2) return true;
+    return false;
+  }
+
+  function sanitizeAndValidateClientInput(author, body) {
+    const rawAuthor =
+      typeof author === "string"
+        ? author
+        : author === undefined || author === null
+          ? ""
+          : String(author);
+    const rawBody =
+      typeof body === "string"
+        ? body
+        : body === undefined || body === null
+          ? ""
+          : String(body);
+
+    const cleanedAuthor = rawAuthor.replace(INVISIBLE_BIDI_REGEX, "").trim();
+    const cleanedBody = rawBody
+      .replace(/\r\n?/g, "\n")
+      .replace(INVISIBLE_BIDI_REGEX, "")
+      .trim();
+
+    if (Array.from(cleanedAuthor).length > MAX_AUTHOR_CHARS) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "署名不可超過 24 個字元"
+      };
+    }
+
+    const bodyLen = Array.from(cleanedBody).length;
+    if (bodyLen < MIN_BODY_CHARS) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "請至少輸入 4 個字的心意短箋"
+      };
+    }
+
+    if (bodyLen > MAX_BODY_CHARS) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "短箋內容請控制在 260 字以內"
+      };
+    }
+
+    if (
+      hasSuspiciousClientContent(cleanedAuthor) ||
+      hasSuspiciousClientContent(cleanedBody)
+    ) {
+      return {
+        ok: false,
+        code: "SPAM_DETECTED",
+        message: "偵測到疑似廣告連結或異常腳本內容，請移除後再試"
+      };
+    }
+
+    return {
+      ok: true,
+      author: cleanedAuthor || "匿名 DIVE",
+      body: cleanedBody
+    };
+  }
+
+  function parseRetryAfterSeconds(res, fallbackSec = 15) {
+    if (!res || !res.headers || typeof res.headers.get !== "function") {
+      return fallbackSec;
+    }
+    const raw = res.headers.get("Retry-After");
+    if (!raw) return fallbackSec;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return fallbackSec;
+    const numeric = Number(trimmed);
+    if (Number.isFinite(numeric)) {
+      return Math.min(120, Math.max(1, Math.ceil(numeric)));
+    }
+    const parsedDateMs = Date.parse(trimmed);
+    if (Number.isFinite(parsedDateMs)) {
+      const diffSec = Math.ceil((parsedDateMs - Date.now()) / 1000);
+      return Math.min(120, Math.max(1, diffSec));
+    }
+    return fallbackSec;
+  }
+
+  function resolveApiErrorMessage(res, payload, fallbackMsg) {
+    const code =
+      payload && payload.error && typeof payload.error.code === "string"
+        ? payload.error.code
+        : "";
+    const serverMsg =
+      payload && payload.error && typeof payload.error.message === "string"
+        ? payload.error.message.trim()
+        : "";
+
+    if (res && res.status === 403 && code === "FORBIDDEN_ORIGIN") {
+      return "拒絕跨來源 API 存取，請確認由本站同源頁面送出操作";
+    }
+    if (res && res.status === 415 && code === "UNSUPPORTED_MEDIA_TYPE") {
+      return "請求資料格式不符（需為 JSON 格式），請重新整理頁面後再試";
+    }
+    if (res && res.status === 429) {
+      const retrySec = parseRetryAfterSeconds(res, 15);
+      return serverMsg || `操作過於頻繁，請稍候 ${retrySec} 秒後再試`;
+    }
+    if (res && res.status === 403) {
+      return serverMsg || "拒絕執行此操作，請確認來源與權限後再試";
+    }
+    if (res && res.status === 415) {
+      return serverMsg || "請求格式不受支援，請重新整理頁面後再試";
+    }
+    return serverMsg || fallbackMsg;
+  }
+
   /* --------------------------------------------------------------------------
      DOM, Escape & Local Storage Helpers
      -------------------------------------------------------------------------- */
@@ -501,6 +629,7 @@
     const submitBtn = document.getElementById("letter-submit-btn");
     const syncStatusEl = document.getElementById("letters-sync-status");
     const storageNoteEl = document.getElementById("letters-storage-note");
+    const securityBadgeEl = document.getElementById("letters-security-badge");
 
     const countEl = document.getElementById("letters-count");
     const filterSelect = document.getElementById("letter-filter-select");
@@ -541,6 +670,8 @@
       isSubmitting: false,
       isLoading: false,
       isLoadingMore: false,
+      cooldownTimer: null,
+      cooldownRemaining: 0,
       inFlightLikes: new Set(),
       inFlightDeletes: new Set(),
       requestGeneration: 0
@@ -555,6 +686,65 @@
     const defaultRefreshText = refreshBtn
       ? refreshBtn.textContent.trim()
       : "↻ 重新整理";
+    const defaultSecurityBadgeText = securityBadgeEl
+      ? securityBadgeEl.textContent.trim()
+      : DEFAULT_SECURITY_BADGE_TEXT;
+
+    function buildApiHeaders(extraHeaders) {
+      return {
+        Accept: "application/json",
+        "X-Atelier-Client": ATELIER_CLIENT_HEADER,
+        "X-Atelier-Device-Token": state.deviceToken,
+        ...(extraHeaders || {})
+      };
+    }
+
+    function applyCooldownUI(seconds) {
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = `冷卻中（請稍候 ${seconds} 秒）`;
+      }
+      if (securityBadgeEl) {
+        securityBadgeEl.classList.add("is-cooldown");
+        securityBadgeEl.textContent = `⛨ 已觸發頻率保護冷卻，請於 ${seconds} 秒後再送出`;
+      }
+    }
+
+    function clearSubmitCooldown({ restoreUI = true } = {}) {
+      if (state.cooldownTimer) {
+        clearInterval(state.cooldownTimer);
+        state.cooldownTimer = null;
+      }
+      state.cooldownRemaining = 0;
+
+      if (restoreUI) {
+        if (submitBtn && !state.isSubmitting) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = defaultSubmitText;
+        }
+        if (securityBadgeEl) {
+          securityBadgeEl.classList.remove("is-cooldown");
+          securityBadgeEl.textContent = defaultSecurityBadgeText;
+        }
+      }
+    }
+
+    function startSubmitCooldown(seconds) {
+      clearSubmitCooldown({ restoreUI: false });
+      let remaining = Math.min(120, Math.max(1, Math.trunc(Number(seconds) || 15)));
+      state.cooldownRemaining = remaining;
+      applyCooldownUI(remaining);
+
+      state.cooldownTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearSubmitCooldown({ restoreUI: true });
+          return;
+        }
+        state.cooldownRemaining = remaining;
+        applyCooldownUI(remaining);
+      }, 1000);
+    }
 
     if (toSelect) {
       toSelect.innerHTML = recipientOptions
@@ -802,14 +992,32 @@
 
         const res = await fetch(url, {
           method: "GET",
-          headers: {
-            Accept: "application/json",
-            "X-Atelier-Device-Token": state.deviceToken
-          },
+          mode: "same-origin",
+          credentials: "same-origin",
+          headers: buildApiHeaders(),
           cache: "no-store"
         });
 
         if (!res.ok) {
+          if (res.status === 403 || res.status === 415 || res.status === 429) {
+            let errPayload = null;
+            try {
+              errPayload = await res.json();
+            } catch {
+              errPayload = null;
+            }
+            const errCode =
+              errPayload && errPayload.error && errPayload.error.code;
+            if (
+              res.status === 429 ||
+              errCode === "FORBIDDEN_ORIGIN" ||
+              errCode === "UNSUPPORTED_MEDIA_TYPE"
+            ) {
+              showToast(
+                resolveApiErrorMessage(res, errPayload, "無法載入短箋，請稍後再試")
+              );
+            }
+          }
           throw new Error(`HTTP ${res.status}`);
         }
 
@@ -880,10 +1088,9 @@
 
         const res = await fetch(url, {
           method: "GET",
-          headers: {
-            Accept: "application/json",
-            "X-Atelier-Device-Token": state.deviceToken
-          },
+          mode: "same-origin",
+          credentials: "same-origin",
+          headers: buildApiHeaders(),
           cache: "no-store"
         });
 
@@ -895,9 +1102,11 @@
         }
 
         if (!res.ok || !payload || payload.ok !== true || !Array.isArray(payload.letters)) {
-          const msg =
-            (payload && payload.error && payload.error.message) ||
-            "無法載入更多短箋，請稍後再試";
+          const msg = resolveApiErrorMessage(
+            res,
+            payload,
+            "無法載入更多短箋，請稍後再試"
+          );
           showToast(msg);
           setBanner(msg, "error");
           return;
@@ -946,10 +1155,9 @@
           `/api/letters/${encodeURIComponent(id)}/like`,
           {
             method: "POST",
-            headers: {
-              Accept: "application/json",
-              "X-Atelier-Device-Token": state.deviceToken
-            }
+            mode: "same-origin",
+            credentials: "same-origin",
+            headers: buildApiHeaders()
           }
         );
 
@@ -961,9 +1169,11 @@
         }
 
         if (!res.ok || !payload || payload.ok !== true) {
-          const msg =
-            (payload && payload.error && payload.error.message) ||
-            "無法更新愛心狀態，請稍後再試";
+          const msg = resolveApiErrorMessage(
+            res,
+            payload,
+            "無法更新愛心狀態，請稍後再試"
+          );
           showToast(msg);
           return;
         }
@@ -1005,10 +1215,9 @@
       try {
         const res = await fetch(`/api/letters/${encodeURIComponent(id)}`, {
           method: "DELETE",
-          headers: {
-            Accept: "application/json",
-            "X-Atelier-Device-Token": state.deviceToken
-          }
+          mode: "same-origin",
+          credentials: "same-origin",
+          headers: buildApiHeaders()
         });
 
         let payload = null;
@@ -1019,9 +1228,11 @@
         }
 
         if (!res.ok || !payload || payload.ok !== true) {
-          const msg =
-            (payload && payload.error && payload.error.message) ||
-            "無法移除該則短箋，請稍後再試";
+          const msg = resolveApiErrorMessage(
+            res,
+            payload,
+            "無法移除該則短箋，請稍後再試"
+          );
           showToast(msg);
           setBanner(msg, "error");
           return;
@@ -1041,25 +1252,32 @@
 
     async function handleSubmit(e) {
       e.preventDefault();
-      if (state.isSubmitting) return;
+      if (state.isSubmitting || state.cooldownRemaining > 0) return;
 
       const to = toSelect && toSelect.value ? toSelect.value : "OT6";
-      const author =
-        (authorInput ? authorInput.value : "").trim() || "匿名 DIVE";
-      const body = (bodyInput ? bodyInput.value : "").trim();
+      const rawAuthor = authorInput ? authorInput.value : "";
+      const rawBody = bodyInput ? bodyInput.value : "";
       const website = websiteInput ? websiteInput.value : "";
 
-      if (body.length < MIN_BODY_CHARS) {
-        showToast("請至少輸入 4 個字的心意短箋");
-        if (bodyInput) bodyInput.focus();
+      const validated = sanitizeAndValidateClientInput(rawAuthor, rawBody);
+      if (!validated.ok) {
+        showToast(validated.message);
+        const cleanedAuthorForFocus = String(rawAuthor || "")
+          .replace(INVISIBLE_BIDI_REGEX, "")
+          .trim();
+        if (
+          (validated.message.includes("署名") ||
+            hasSuspiciousClientContent(cleanedAuthorForFocus)) &&
+          authorInput
+        ) {
+          authorInput.focus();
+        } else if (bodyInput) {
+          bodyInput.focus();
+        }
         return;
       }
 
-      if (body.length > MAX_BODY_CHARS) {
-        showToast(`短箋內容請控制在 ${MAX_BODY_CHARS} 字以內`);
-        if (bodyInput) bodyInput.focus();
-        return;
-      }
+      const { author, body } = validated;
 
       clearBanner();
 
@@ -1110,11 +1328,11 @@
       try {
         const res = await fetch("/api/letters", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-            "X-Atelier-Device-Token": state.deviceToken
-          },
+          mode: "same-origin",
+          credentials: "same-origin",
+          headers: buildApiHeaders({
+            "Content-Type": "application/json"
+          }),
           body: JSON.stringify({ to, author, body, website })
         });
 
@@ -1126,9 +1344,24 @@
         }
 
         if (!res.ok || !payload || payload.ok !== true || !payload.letter) {
-          const errMsg =
-            (payload && payload.error && payload.error.message) ||
-            "無法送出短箋，請稍後再試";
+          if (res.status === 429) {
+            const retrySec = parseRetryAfterSeconds(res, 15);
+            const errMsg = resolveApiErrorMessage(
+              res,
+              payload,
+              `送出過於頻繁，請於 ${retrySec} 秒後再試`
+            );
+            startSubmitCooldown(retrySec);
+            showToast(errMsg);
+            setBanner(errMsg, "error");
+            return;
+          }
+
+          const errMsg = resolveApiErrorMessage(
+            res,
+            payload,
+            "無法送出短箋，請稍後再試"
+          );
           showToast(errMsg);
           setBanner(errMsg, "error");
           return;
@@ -1164,8 +1397,13 @@
       } finally {
         state.isSubmitting = false;
         if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = defaultSubmitText;
+          if (state.cooldownRemaining > 0) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = `冷卻中（請稍候 ${state.cooldownRemaining} 秒）`;
+          } else {
+            submitBtn.disabled = false;
+            submitBtn.textContent = defaultSubmitText;
+          }
         }
       }
     }
@@ -1272,11 +1510,13 @@
     formatSyncStatus,
     normalizeLetter,
     sortAndFilterLocalLetters,
+    sanitizeAndValidateClientInput,
     initLettersWall
   };
 
   if (typeof window !== "undefined") {
     window.ATELIER_LETTERS = exportedApi;
+    window.ATELIER_LETTERS_CLIENT = exportedApi;
   }
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exportedApi;

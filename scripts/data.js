@@ -25,9 +25,9 @@ window.ATELIER_DATA = {
       plateAccent: "#A67C3B",
       swatchName: "Champagne Amber 香檳琥珀",
       photo: "./assets/images/members/yujin.jpg",
-      photoAlt: "IVE 隊長安俞真（An Yujin）出席 FENDI 活動時尚寫真",
-      photoPosition: "center 18%",
-      photoCredit: "Photo via Wikimedia Commons (CC BY 3.0)",
+      photoAlt: "IVE 隊長安俞真（An Yujin）身著黑色大衣微笑夜拍寫真",
+      photoPosition: "center 20%",
+      photoCredit: "Selected Portrait · Curated Archive",
       motifs: ["太陽領航", "清爽高音", "綜藝全能", "Solo: Force"],
       essay:
         "身為 IVE 的隊長與核心支柱，安俞真兼具舞台上俐落奪目的氣場與私下明朗坦率的笑顏。無論是在《I AM》中如破曉般清透的高音，抑或是二專《REVIVE+》個人單曲〈Force〉裡收放自如的能量，她總是以從容篤定的步伐，牽引著團隊走向更遼闊的風景。",
