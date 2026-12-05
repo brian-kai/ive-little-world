@@ -17,7 +17,15 @@ const validation = require("../../api/_lib/validation.js");
 const rateLimit = require("../../api/_lib/rate-limit.js");
 const http = require("../../api/_lib/http.js");
 const { createFileStore } = require("../../api/_lib/store-file.js");
-const { createPostgresStore, resolveSslConfig } = require("../../api/_lib/store-postgres.js");
+const {
+  createPostgresStore,
+  resolveSslConfig,
+  sanitizeConnectionString,
+  resolvePostgresEnvConnectionString,
+  buildPoolConfig,
+  SCHEMA_STATEMENTS
+} = require("../../api/_lib/store-postgres.js");
+const ConnectionParameters = require("pg/lib/connection-parameters");
 const storeModule = require("../../api/_lib/store.js");
 
 function loadAtelierData() {
@@ -556,12 +564,83 @@ test("store.js selector, setStoreForTesting, and resetStore", async (t) => {
   assert.equal((await nextStore.health()).storage, "file");
 });
 
-test("store-postgres: SSL config resolution and idempotent init/queries with mock pool", async () => {
+test("store-postgres: SSL config resolution, connection sanitization, inline DDL, and idempotent init/queries with mock pool", async () => {
+  assert.equal(
+    sanitizeConnectionString('  "postgresql://user:pass@db.example.com:5432/db?sslmode=require"  '),
+    "postgresql://user:pass@db.example.com:5432/db?sslmode=require"
+  );
+  assert.equal(
+    sanitizeConnectionString(" 'postgresql://localhost/db' "),
+    "postgresql://localhost/db"
+  );
+
+  assert.equal(
+    resolvePostgresEnvConnectionString({
+      POSTGRES_PRISMA_URL: "postgres://prisma/db",
+      POSTGRES_URL_NON_POOLING: "postgres://nonpool/db"
+    }),
+    "postgres://prisma/db"
+  );
+  assert.equal(
+    resolvePostgresEnvConnectionString({
+      DATABASE_URL_UNPOOLED: "  postgres://unpooled/db  "
+    }),
+    "postgres://unpooled/db"
+  );
+  assert.equal(
+    resolvePostgresEnvConnectionString({
+      POSTGRES_URL_NON_POOLING: "postgres://nonpool/db"
+    }),
+    "postgres://nonpool/db"
+  );
+
   assert.equal(resolveSslConfig("postgresql://user:pass@localhost:5432/db"), false);
   assert.equal(resolveSslConfig("postgresql://user:pass@127.0.0.1:5432/db"), false);
   assert.deepEqual(resolveSslConfig("postgresql://user:pass@db.neon.tech:5432/db"), {
     rejectUnauthorized: false
   });
+  assert.deepEqual(
+    resolveSslConfig("postgresql://user:pass@db.neon.tech:5432/db?sslmode=verify-full"),
+    { rejectUnauthorized: true }
+  );
+
+  // Verify real pg ConnectionParameters retains rejectUnauthorized: false for Supabase/Neon URLs with ?sslmode=require
+  const supabaseCfg = buildPoolConfig(
+    "postgres://postgres.abc:pass@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x"
+  );
+  assert.deepEqual(supabaseCfg.ssl, { rejectUnauthorized: false });
+  assert.equal(supabaseCfg.connectionString.includes("sslmode="), false);
+  assert.equal(supabaseCfg.connectionString.includes("supa=base-pooler.x"), true);
+  assert.deepEqual(new ConnectionParameters(supabaseCfg).ssl, {
+    rejectUnauthorized: false
+  });
+
+  const neonCfg = buildPoolConfig(
+    "postgresql://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?sslmode=require"
+  );
+  assert.deepEqual(new ConnectionParameters(neonCfg).ssl, {
+    rejectUnauthorized: false
+  });
+
+  const verifyFullCfg = buildPoolConfig(
+    "postgresql://user:pass@ep-cool-123.us-east-2.aws.neon.tech/neondb?sslmode=verify-full"
+  );
+  assert.deepEqual(verifyFullCfg.ssl, { rejectUnauthorized: true });
+  assert.equal(verifyFullCfg.connectionString.includes("sslmode=verify-full"), true);
+
+  // Verify SCHEMA_STATEMENTS covers every table and index in schema.sql
+  const schemaSqlText = fs.readFileSync(path.join(repoRoot, "api/_lib/schema.sql"), "utf8");
+  const expectedNames = Array.from(
+    schemaSqlText.matchAll(/CREATE\s+(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+(\w+)/gi),
+    (m) => m[1]
+  );
+  assert.equal(SCHEMA_STATEMENTS.length, expectedNames.length);
+  for (const name of expectedNames) {
+    assert.ok(
+      SCHEMA_STATEMENTS.some((stmt) => stmt.includes(name)),
+      `Expected SCHEMA_STATEMENTS to define ${name}`
+    );
+  }
 
   const prevSslMode = process.env.PGSSLMODE;
   try {
@@ -572,19 +651,21 @@ test("store-postgres: SSL config resolution and idempotent init/queries with moc
     else process.env.PGSSLMODE = prevSslMode;
   }
 
-  // Stateful mock pool verifying SQL execution and transient init failure recovery
+  // Stateful mock pool verifying individual DDL execution and transient init failure recovery
   let failNextInit = true;
   const rows = [];
   const likes = new Set();
   const rateCounts = new Map();
+  const ddlStatementsExecuted = [];
 
   async function executeSql(sql, params = []) {
     const normalized = sql.trim().replace(/\s+/g, " ");
-    if (normalized.startsWith("CREATE TABLE")) {
+    if (normalized.startsWith("CREATE TABLE") || normalized.startsWith("CREATE INDEX")) {
       if (failNextInit) {
         failNextInit = false;
         throw new Error("Transient connection reset");
       }
+      ddlStatementsExecuted.push(normalized);
       return { rows: [], rowCount: 0 };
     }
     if (normalized.startsWith("INSERT INTO letters") && normalized.includes("ON CONFLICT")) {
@@ -724,6 +805,7 @@ test("store-postgres: SSL config resolution and idempotent init/queries with moc
   // First init fails transiently, second attempt recovers cleanly!
   await assert.rejects(() => pgStore.health(), /Transient connection reset/);
   assert.deepEqual(await pgStore.health(), { storage: "postgres" });
+  assert.equal(ddlStatementsExecuted.length, SCHEMA_STATEMENTS.length);
 
   const list = await pgStore.listLetters();
   assert.equal(list.total, 4);

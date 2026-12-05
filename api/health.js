@@ -41,11 +41,17 @@ module.exports = async function handler(req, res) {
       return sendError(res, err.statusCode, err.code, err.message);
     }
     console.error("[api/health] Unhandled error:", err);
-    return sendError(
-      res,
-      500,
-      "INTERNAL_ERROR",
-      "伺服器發生預期外錯誤，請稍後再試"
-    );
+    const reasonCode =
+      err && typeof err.code === "string" && /^[A-Za-z0-9_-]{2,48}$/.test(err.code)
+        ? err.code
+        : undefined;
+    return sendJson(res, 500, {
+      ok: false,
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "伺服器發生預期外錯誤，請稍後再試",
+        ...(reasonCode ? { reasonCode } : {})
+      }
+    });
   }
 };
