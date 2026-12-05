@@ -1013,12 +1013,17 @@
   }
 
   function initPassStudio() {
+    const passForm = document.getElementById("pass-form");
     const nameInput = document.getElementById("pass-name-input");
     const biasSelect = document.getElementById("pass-bias-input");
     const eraSelect = document.getElementById("pass-era-input");
     const yearSelect = document.getElementById("pass-year-input");
     const themeSelect = document.getElementById("pass-theme-input");
     const downloadBtn = document.getElementById("pass-download-btn");
+
+    if (passForm) {
+      passForm.addEventListener("submit", (e) => e.preventDefault());
+    }
 
     if (biasSelect) {
       const biasOptions = [

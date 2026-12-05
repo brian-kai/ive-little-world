@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /members/
+Disallow: /api/
+Disallow: /tests/
+Disallow: /scripts/

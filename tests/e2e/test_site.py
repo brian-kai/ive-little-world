@@ -1119,6 +1119,136 @@ def main() -> int:
             mobile_ctx_f.close()
             log_pass("Touch-enabled mobile E2E on /members/wonyoung passed at 390x844 & 375x667")
 
+            # ------------------------------------------------------------------
+            # G. Security Defense & Updated Yujin Portrait E2E
+            # ------------------------------------------------------------------
+            # 1. Verify security headers, /robots.txt, 403 FORBIDDEN_ORIGIN, and 415 UNSUPPORTED_MEDIA_TYPE
+            #    using context.request so page response/console error listeners stay clean.
+            for route_label, route_url in [
+                ("GET /", base_url),
+                ("GET /members/yujin", f"{origin_url}/members/yujin"),
+            ]:
+                sec_resp = context.request.get(route_url)
+                assert sec_resp.status == 200, f"{route_label}: expected 200, got {sec_resp.status}"
+                sec_headers = {k.lower(): v for k, v in sec_resp.headers.items()}
+                assert sec_headers.get("content-security-policy"), (
+                    f"{route_label}: missing content-security-policy"
+                )
+                assert sec_headers.get("x-frame-options") == "DENY", (
+                    f"{route_label}: expected x-frame-options == 'DENY', got {sec_headers.get('x-frame-options')!r}"
+                )
+                assert sec_headers.get("x-content-type-options") == "nosniff", (
+                    f"{route_label}: expected x-content-type-options == 'nosniff', got {sec_headers.get('x-content-type-options')!r}"
+                )
+                assert sec_headers.get("referrer-policy"), f"{route_label}: missing referrer-policy"
+                assert sec_headers.get("permissions-policy"), f"{route_label}: missing permissions-policy"
+
+            robots_resp = context.request.get(f"{origin_url}/robots.txt")
+            assert robots_resp.status == 200, f"GET /robots.txt: expected 200, got {robots_resp.status}"
+            assert "Disallow: /api/" in robots_resp.text(), (
+                f"Expected 'Disallow: /api/' in /robots.txt, got {robots_resp.text()!r}"
+            )
+
+            cross_origin_resp = context.request.post(
+                f"{origin_url}/api/letters",
+                headers={
+                    "Origin": "https://evil-attacker.example",
+                    "Content-Type": "application/json",
+                    "X-Atelier-Client": "atelier-ive-web",
+                    "X-Atelier-Device-Token": "e2e_sec_probe_token_0123456789",
+                },
+                data='{"to":"OT6","author":"Attacker","body":"Cross origin probe","website":""}',
+            )
+            assert cross_origin_resp.status == 403, (
+                f"Expected 403 for cross-origin POST /api/letters, got {cross_origin_resp.status}"
+            )
+            assert cross_origin_resp.json()["error"]["code"] == "FORBIDDEN_ORIGIN"
+
+            plain_ct_resp = context.request.post(
+                f"{origin_url}/api/letters",
+                headers={
+                    "Origin": origin_url,
+                    "Content-Type": "text/plain",
+                    "X-Atelier-Client": "atelier-ive-web",
+                    "X-Atelier-Device-Token": "e2e_sec_probe_token_0123456789",
+                },
+                data='{"to":"OT6","author":"Tester","body":"Plain text probe","website":""}',
+            )
+            assert plain_ct_resp.status == 415, (
+                f"Expected 415 for text/plain POST /api/letters, got {plain_ct_resp.status}"
+            )
+            assert plain_ct_resp.json()["error"]["code"] == "UNSUPPORTED_MEDIA_TYPE"
+            log_pass("Security headers, /robots.txt, 403 FORBIDDEN_ORIGIN, and 415 UNSUPPORTED_MEDIA_TYPE verified")
+
+            # 2. Homepage #letters-security-badge, client-side XSS spam guard, and Yujin 460x613 portrait
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-letters").click()
+            expect(page.locator("#letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(4)
+            expect(page.locator("#letters-security-badge")).to_be_visible()
+
+            page.locator("#letter-author-input").fill("XSS Test")
+            page.locator("#letter-body-input").fill("<script>alert(1)</script> test")
+            page.locator("#letter-submit-btn").click()
+            expect(page.locator("#atelier-toast")).to_be_visible()
+            expect(page.locator("#atelier-toast")).to_have_class(re.compile(r"\bis-visible\b"))
+            expect(page.locator("#letters-wall-grid .letter-note")).to_have_count(4)
+
+            yujin_card_img = page.locator('#muses .muse-card[data-member-id="yujin"] img')
+            yujin_card_img.scroll_into_view_if_needed()
+            page.wait_for_function(
+                """() => {
+                    const img = document.querySelector('#muses .muse-card[data-member-id="yujin"] img');
+                    return Boolean(img && img.complete && img.naturalWidth > 0);
+                }""",
+                timeout=10000,
+            )
+            yujin_home_dims = yujin_card_img.evaluate(
+                "el => ({ complete: el.complete, naturalWidth: el.naturalWidth, naturalHeight: el.naturalHeight })"
+            )
+            assert (
+                yujin_home_dims["complete"]
+                and yujin_home_dims["naturalWidth"] == 460
+                and yujin_home_dims["naturalHeight"] == 613
+            ), f"Expected homepage Yujin portrait 460x613, got {yujin_home_dims}"
+            log_pass("Homepage #letters-security-badge, client XSS spam guard, and Yujin 460x613 portrait verified")
+
+            # 3. /members/yujin security badge, 460x613 portrait, and mobile 390x844 overflow checks
+            page.goto(f"{origin_url}/members/yujin", wait_until="networkidle")
+            expect(page.locator("#member-letters-security-badge")).to_be_visible()
+            page.wait_for_function(
+                """() => {
+                    const img = document.getElementById('member-portrait-img');
+                    return Boolean(img && img.complete && img.naturalWidth > 0);
+                }""",
+                timeout=10000,
+            )
+            yujin_member_dims = page.locator("#member-portrait-img").evaluate(
+                "el => ({ complete: el.complete, naturalWidth: el.naturalWidth, naturalHeight: el.naturalHeight })"
+            )
+            assert (
+                yujin_member_dims["complete"]
+                and yujin_member_dims["naturalWidth"] == 460
+                and yujin_member_dims["naturalHeight"] == 613
+            ), f"Expected /members/yujin #member-portrait-img 460x613, got {yujin_member_dims}"
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(150)
+            page.locator("#member-letters-security-badge").scroll_into_view_if_needed()
+            expect(page.locator("#member-letters-security-badge")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Section G Mobile 390x844 (/members/yujin #member-letters)")
+
+            page.goto(base_url, wait_until="networkidle")
+            page.locator("#sanctuary").scroll_into_view_if_needed()
+            page.locator("#tab-letters").click()
+            expect(page.locator("#letters-wall-grid")).to_be_visible()
+            page.locator("#letters-security-badge").scroll_into_view_if_needed()
+            expect(page.locator("#letters-security-badge")).to_be_visible()
+            assert_no_horizontal_overflow(page, "Section G Mobile 390x844 (/ #letters-wall-grid)")
+            log_pass("Section G /members/yujin 460x613 portrait, #member-letters-security-badge, and mobile 390x844 overflow verified")
+
             browser.close()
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"

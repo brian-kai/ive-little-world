@@ -9,6 +9,13 @@ const {
   handleOptions
 } = require("../_lib/http");
 const { getRateLimitConfig } = require("../_lib/rate-limit");
+const {
+  isUrlTooLong,
+  verifySameOriginRequest,
+  verifyClientHeader,
+  requireJsonContentType,
+  applyRateLimitHeaders
+} = require("../_lib/security");
 const { getStore } = require("../_lib/store");
 const {
   validateDeviceToken,
@@ -27,9 +34,42 @@ module.exports = async function handler(req, res) {
       return;
     }
 
+    if (isUrlTooLong(req)) {
+      return sendError(res, 414, "URI_TOO_LONG", "請求網址長度超過上限");
+    }
+
+    const originCheck = verifySameOriginRequest(req);
+    if (!originCheck.ok) {
+      return sendError(res, originCheck.status, originCheck.code, originCheck.message);
+    }
+
+    const clientCheck = verifyClientHeader(req);
+    if (!clientCheck.ok) {
+      return sendError(res, clientCheck.status, clientCheck.code, clientCheck.message);
+    }
+
     const method = String(req.method || "").toUpperCase();
 
     if (method === "GET") {
+      const ipHash = hashIdentifier(getClientIp(req));
+      const store = getStore();
+      const rlConfig = getRateLimitConfig("read");
+      const rl = await store.checkRateLimit({
+        key: `read:${ipHash}`,
+        limit: rlConfig.limit,
+        windowSec: rlConfig.windowSec
+      });
+      applyRateLimitHeaders(res, rl, rlConfig.limit);
+      if (!rl.allowed) {
+        return sendError(
+          res,
+          429,
+          "RATE_LIMITED",
+          "請求太頻繁，請稍候再試",
+          { "Retry-After": String(rl.retryAfterSec) }
+        );
+      }
+
       const rawToken = getDeviceToken(req);
       let viewerHash = null;
       if (rawToken) {
@@ -40,7 +80,6 @@ module.exports = async function handler(req, res) {
       }
 
       const query = parseListQuery(getQueryParams(req));
-      const store = getStore();
       const result = await store.listLetters({
         to: query.to,
         sort: query.sort,
@@ -57,6 +96,11 @@ module.exports = async function handler(req, res) {
     }
 
     if (method === "POST") {
+      const ctCheck = requireJsonContentType(req);
+      if (!ctCheck.ok) {
+        return sendError(res, ctCheck.status, ctCheck.code, ctCheck.message);
+      }
+
       const rawToken = getDeviceToken(req);
       const tokenCheck = validateDeviceToken(rawToken);
       if (!tokenCheck || !tokenCheck.valid) {
@@ -78,8 +122,8 @@ module.exports = async function handler(req, res) {
         limit: rlConfig.limit,
         windowSec: rlConfig.windowSec
       });
-
       if (!rl.allowed) {
+        applyRateLimitHeaders(res, rl, rlConfig.limit);
         return sendError(
           res,
           429,
@@ -88,6 +132,32 @@ module.exports = async function handler(req, res) {
           { "Retry-After": String(rl.retryAfterSec) }
         );
       }
+
+      const rlIpConfig = getRateLimitConfig("postIp");
+      const rlIp = await store.checkRateLimit({
+        key: `post-ip:${ipHash}`,
+        limit: rlIpConfig.limit,
+        windowSec: rlIpConfig.windowSec
+      });
+      if (!rlIp.allowed) {
+        applyRateLimitHeaders(res, rlIp, rlIpConfig.limit);
+        return sendError(
+          res,
+          429,
+          "RATE_LIMITED",
+          "發送太頻繁，請稍候再試",
+          { "Retry-After": String(rlIp.retryAfterSec) }
+        );
+      }
+
+      const useIpHeader =
+        rlIp.remaining < rl.remaining ||
+        (rlIp.remaining === rl.remaining && rlIpConfig.limit < rlConfig.limit);
+      applyRateLimitHeaders(
+        res,
+        useIpHeader ? rlIp : rl,
+        useIpHeader ? rlIpConfig.limit : rlConfig.limit
+      );
 
       const body = await readJsonBody(req);
       const validation = validateLetterInput(body);

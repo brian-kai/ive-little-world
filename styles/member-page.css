@@ -1629,6 +1629,37 @@ body.member-page .letters-storage-note {
   color: var(--ink-muted);
 }
 
+body.member-page .letters-security-badge,
+.letters-security-badge {
+  margin: 0;
+  padding: 0.58rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-top: 1px solid var(--hairline-strong);
+  background: var(--paper-ivory);
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.55;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+body.member-page .letters-security-badge.is-cooldown,
+.letters-security-badge.is-cooldown {
+  border-color: rgba(143, 50, 66, 0.36);
+  border-left: 2px solid var(--rose);
+  background: var(--rose-soft);
+  color: var(--rose);
+  font-weight: 600;
+}
+
 input#member-letter-author,
 textarea#member-letter-body {
   width: 100%;
@@ -2274,6 +2305,13 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
     flex: 1 1 100%;
     width: 100%;
   }
+
+  body.member-page .letters-security-badge,
+  .letters-security-badge {
+    padding: 0.54rem 0.68rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.04em;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -2449,6 +2487,8 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
   textarea#member-letter-body,
   #member-letter-char-count,
   button#member-letter-submit,
+  body.member-page .letters-security-badge,
+  .letters-security-badge,
   .member-letter-card,
   body.member-page .heart-btn,
   body.member-page .delete-note-btn,
