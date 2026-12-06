@@ -20,7 +20,7 @@
 - **五年璀璨編年史（Chronique 2021–2026）**
   - 梳理從七日一位神話、東京巨蛋、Lollapalooza 到二專六人獨唱與九張百萬銷量的里程碑。
 - **巡演與舞台典藏畫廊（La Galerie de Scène）**
-  - 收錄首爾奧林匹克體操競技場、東京巨蛋、台北林口體育館、芝加哥與歐洲 Lollapalooza、MMA／MAMA 大賞舞台、二專《REVIVE+》Showcase 與五週年紀念舞台共 8 座代表性舞台畫報。
+  - 收錄首爾奧林匹克體操競技場、東京巨蛋、台北林口體育館、芝加哥與歐洲 Lollapalooza、MMA／MAMA 大賞舞台、二專《REVIVE+》Showcase 與五週年紀念舞台共 8 座代表性舞台畫報，並精選 Wikimedia Commons CC 授權真實演出與盛會攝影（含 SVG 線稿徽印與攝影授權署名）。
   - 支援世界巡演／國際音樂節／頒獎典禮／紀念舞台分類篩選與「已收藏舞台」書籤保存，點選畫報可展開對頁節目單（Playbill Modal），支援鍵盤 `←` / `→` / `Esc` 瀏覽、曲目表檢視與一鍵於 ATELIER RADIO 播放對應代表曲目。
 - **行動裝置觸控最佳化（Mobile UI/UX Polish）**：專為手機螢幕（`375px`–`430px`）打造精簡單行頂欄、`44×44px` 觸控漢堡選單＋模糊遮罩抽屜與快捷入口、雙欄繆思畫報、底頁式（Bottom-Sheet）人物誌與舞台節目單彈窗（含固定頂端關閉鈕與左右滑動換頁手勢）、水平捲動分類列、DIVE 會員卡預覽優先排版、iOS `16px` 防自動縮放輸入框、`safe-area-inset-bottom` 底部播放器與浮動回頂端按鈕。
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**
@@ -79,13 +79,22 @@ ive-little-world/
     └── images/
         ├── atelier-cover.jpg         # 封面靜物攝影
         ├── atelier-preface.jpg       # 序言晨光靜物攝影
-        └── members/                  # 六位成員真實寫真（CC BY 3.0 / 4.0）
-            ├── yujin.jpg
-            ├── gaeul.jpg
-            ├── rei.jpg
-            ├── wonyoung.jpg
-            ├── liz.jpg
-            └── leeseo.jpg
+        ├── members/                  # 六位成員真實寫真（CC BY 3.0 / 4.0）
+        │   ├── yujin.jpg
+        │   ├── gaeul.jpg
+        │   ├── rei.jpg
+        │   ├── wonyoung.jpg
+        │   ├── liz.jpg
+        │   └── leeseo.jpg
+        └── stages/                   # 八大典藏舞台真實攝影（Wikimedia Commons CC 授權）
+            ├── tokyo-dome-2024.jpg
+            ├── taipei-arena-2024.jpg
+            ├── kspo-show-what-i-am-2025.jpg
+            ├── lolla-chicago-2024.jpg
+            ├── lolla-europe-2025.jpg
+            ├── mma-daesang-trilogy.jpg
+            ├── revive-solo-showcase-2026.jpg
+            └── fifth-anniversary-2026.jpg
 ```
 
 ## 本機開發與全端預覽

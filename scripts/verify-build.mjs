@@ -265,6 +265,25 @@ if (!atelierData || typeof atelierData !== "object") {
       if (!trackIds.has(stage.trackId)) {
         addError(`Stage "${stage.id}" references unknown trackId "${stage.trackId}"`);
       }
+      if (typeof stage.photoAlt !== "string" || !stage.photoAlt.trim()) {
+        addError(`Stage "${stage.id}" is missing photoAlt`);
+      }
+      if (typeof stage.photoCredit !== "string" || !stage.photoCredit.trim()) {
+        addError(`Stage "${stage.id}" is missing photoCredit`);
+      }
+      if (typeof stage.photo !== "string" || !stage.photo.trim()) {
+        addError(`Stage "${stage.id}" is missing photo path`);
+        continue;
+      }
+      const photoPath = path.resolve(ROOT, stage.photo.trim());
+      if (!photoPath.startsWith(ROOT + path.sep) || !fs.existsSync(photoPath)) {
+        addError(`Stage "${stage.id}" photo missing on disk: ${stage.photo}`);
+      } else {
+        const stat = fs.statSync(photoPath);
+        if (!stat.isFile() || stat.size <= 0) {
+          addError(`Stage "${stage.id}" photo is not a non-empty file: ${stage.photo}`);
+        }
+      }
     }
   }
 

@@ -1121,6 +1121,7 @@ section.member-music .kicker {
 
 .member-stage-card__art {
   position: relative;
+  flex-shrink: 0;
   aspect-ratio: 16 / 9;
   min-height: 170px;
   padding: clamp(1rem, 2.2vw, 1.4rem);
@@ -1140,6 +1141,65 @@ section.member-music .kicker {
   border: 1px solid currentColor;
   opacity: 0.22;
   pointer-events: none;
+}
+
+.member-stage-card__art.has-photo {
+  padding: 0;
+}
+
+.member-stage-card__art.has-photo::before {
+  z-index: 2;
+  border-color: rgba(255, 253, 249, 0.34);
+  opacity: 0.72;
+}
+
+.member-stage-card__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-pos, center 35%);
+  filter: contrast(1.03) saturate(0.97);
+  transition: transform 800ms var(--ease-editorial), filter 500ms var(--ease-editorial);
+  z-index: 0;
+  display: block;
+}
+
+.member-stage-card:hover .member-stage-card__photo {
+  transform: scale(1.04);
+  filter: contrast(1.05) saturate(1.02);
+}
+
+.member-stage-card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 13, 11, 0.25) 0%,
+    rgba(16, 13, 11, 0) 45%,
+    rgba(16, 13, 11, 0.42) 100%
+  );
+}
+
+.member-stage-card__art:not(.has-photo) .member-stage-card__scrim {
+  display: none;
+}
+
+.member-stage-card__svg-fallback {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.member-stage-card__art.has-photo .member-stage-card__svg-fallback {
+  display: none;
 }
 
 .member-stage-card__art svg {
@@ -1194,10 +1254,22 @@ section.member-music .kicker {
 }
 
 .member-stage-card__moment {
-  margin: 0.3rem 0 0;
+  margin: 0.3rem 0 0.25rem;
   font-size: 0.88rem;
   line-height: 1.78;
   color: var(--salon-muted);
+  overflow-wrap: break-word;
+}
+
+.member-stage-card__credit {
+  margin-top: auto;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--salon-border);
+  font-size: 0.64rem;
+  line-height: 1.45;
+  letter-spacing: 0.05em;
+  color: var(--salon-muted);
+  overflow-wrap: break-word;
 }
 
 /* --------------------------------------------------------------------------
@@ -2380,6 +2452,11 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
     box-shadow: none;
   }
 
+  .member-stage-card:hover .member-stage-card__photo {
+    transform: none;
+    filter: contrast(1.03) saturate(0.97);
+  }
+
   .member-solo-actions a:hover,
   .member-solo-actions button:hover {
     background: transparent;
@@ -2480,6 +2557,7 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
   .member-credit-row,
   .member-credit-link,
   .member-stage-card,
+  .member-stage-card__photo,
   button#member-next-quote-btn,
   .letters-status-pill#member-letters-sync-status,
   .member-letters__scope button,
@@ -2511,6 +2589,7 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
   button#member-chord-btn:hover,
   .member-portrait__frame:hover .member-portrait__img,
   .member-stage-card:hover,
+  .member-stage-card:hover .member-stage-card__photo,
   button#member-next-quote-btn:hover,
   button#member-letter-submit:hover,
   a.member-adjacent-card:hover {

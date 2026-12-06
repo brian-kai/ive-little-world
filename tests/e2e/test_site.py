@@ -178,6 +178,12 @@ def verify_visible_local_images(page) -> int:
     for idx in range(card_count):
         cards.nth(idx).scroll_into_view_if_needed()
 
+    page.locator("#stage-gallery").scroll_into_view_if_needed()
+    stage_cards = page.locator("#stage-gallery .stage-card")
+    stage_card_count = stage_cards.count()
+    for idx in range(stage_card_count):
+        stage_cards.nth(idx).scroll_into_view_if_needed()
+
     page.wait_for_function(
         """() => {
             const imgs = Array.from(document.querySelectorAll('img'));
@@ -220,12 +226,19 @@ def verify_visible_local_images(page) -> int:
         }"""
     )
 
-    assert len(results) >= 8, f"Expected >= 8 visible local images, got {len(results)}"
+    assert len(results) >= 16, f"Expected >= 16 visible local images, got {len(results)}"
     for item in results:
         assert (
             item["complete"] and item["naturalWidth"] > 0
         ), f"Broken local image: {item}"
     return len(results)
+
+
+def settle_lazy_images_and_network(page) -> None:
+    page.evaluate(
+        "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
+    )
+    page.wait_for_load_state("networkidle")
 
 
 def main() -> int:
@@ -327,6 +340,7 @@ def main() -> int:
             assert created_letter_id, "Expected data-letter-id on created letter"
 
             # Reload Visitor A to confirm persistence across reloads
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="load")
             page.locator("#sanctuary").scroll_into_view_if_needed()
             page.locator("#tab-letters").click()
@@ -387,6 +401,7 @@ def main() -> int:
             expect(heart_btn_b).to_have_attribute("aria-pressed", "true")
             expect(heart_btn_b).to_contain_text("2")
 
+            settle_lazy_images_and_network(page_b)
             page_b.reload(wait_until="load")
             page_b.locator("#sanctuary").scroll_into_view_if_needed()
             page_b.locator("#tab-letters").click()
@@ -427,6 +442,7 @@ def main() -> int:
                 )
             ).to_have_count(0)
 
+            settle_lazy_images_and_network(page_b)
             page_b.reload(wait_until="load")
             page_b.locator("#sanctuary").scroll_into_view_if_needed()
             page_b.locator("#tab-letters").click()
@@ -436,6 +452,7 @@ def main() -> int:
                     f'#letters-wall-grid .letter-note[data-letter-id="{created_letter_id}"]'
                 )
             ).to_have_count(0)
+            settle_lazy_images_and_network(page_b)
             context_b.close()
             log_pass("Letters filter/sort & owner deletion propagate cleanly across visitors")
 
@@ -445,7 +462,37 @@ def main() -> int:
             page.locator("#stage-gallery").scroll_into_view_if_needed()
             stage_cards = page.locator("#stage-gallery .stage-card")
             expect(stage_cards).to_have_count(8)
-            log_pass("Stage Gallery renders 8 cards initially")
+            for idx in range(8):
+                stage_cards.nth(idx).scroll_into_view_if_needed()
+
+            stage_photos = page.locator("#stage-gallery .stage-card img.stage-card__photo")
+            expect(stage_photos).to_have_count(8)
+            page.wait_for_function(
+                """() => {
+                    const imgs = Array.from(document.querySelectorAll('#stage-gallery .stage-card img.stage-card__photo'));
+                    return imgs.length === 8 && imgs.every((img) => img.complete);
+                }""",
+                timeout=10000,
+            )
+            stage_photo_meta = stage_photos.evaluate_all(
+                """(imgs) => imgs.map((img) => ({
+                    src: img.getAttribute('src') || '',
+                    complete: img.complete,
+                    naturalWidth: img.naturalWidth,
+                    naturalHeight: img.naturalHeight,
+                }))"""
+            )
+            assert len(stage_photo_meta) == 8, f"Expected 8 stage card photos, got {len(stage_photo_meta)}"
+            for item in stage_photo_meta:
+                assert "assets/images/stages/" in item["src"], (
+                    f"Expected assets/images/stages/ in stage card photo src, got {item}"
+                )
+                assert (
+                    item["complete"] is True
+                    and item["naturalWidth"] > 0
+                    and item["naturalHeight"] > 0
+                ), f"Broken stage card photo: {item}"
+            log_pass("Stage Gallery renders 8 cards with loaded .stage-card__photo images")
 
             page.locator('#stage-gallery [data-stage-filter="tour"]').click()
             tour_count = stage_cards.count()
@@ -459,6 +506,7 @@ def main() -> int:
             log_pass("Stage Gallery 'all' filter restores 8 cards")
 
             # Open first stage card modal
+            stage_cards.first.scroll_into_view_if_needed()
             first_open_btn = stage_cards.first.locator(".stage-card__open-btn")
             first_open_btn.click()
             stage_modal = page.locator("#stage-modal")
@@ -467,13 +515,56 @@ def main() -> int:
             track_count = stage_modal.locator(".stage-playbill__track").count()
             assert track_count > 0, "Expected playbill setlist tracks inside #stage-modal"
 
+            modal_photo = page.locator("#stage-modal-visual img.stage-playbill__photo")
+            expect(modal_photo).to_be_visible()
+            page.wait_for_function(
+                """() => {
+                    const img = document.querySelector('#stage-modal-visual img.stage-playbill__photo');
+                    return Boolean(img && img.complete);
+                }""",
+                timeout=10000,
+            )
+            first_photo_info = modal_photo.evaluate(
+                "el => ({ src: el.getAttribute('src') || '', complete: el.complete, naturalWidth: el.naturalWidth })"
+            )
+            assert (
+                first_photo_info["complete"] is True and first_photo_info["naturalWidth"] > 0
+            ), f"Broken #stage-modal-visual photo: {first_photo_info}"
+            first_modal_photo_src = first_photo_info["src"]
+            assert first_modal_photo_src != "", "Expected non-empty src on #stage-modal-visual photo"
+
+            modal_credit = page.locator("#stage-modal-visual .stage-playbill__credit")
+            expect(modal_credit).to_be_visible()
+            assert (
+                modal_credit.inner_text().strip() != ""
+            ), "Expected non-empty text in #stage-modal-visual .stage-playbill__credit"
+
             first_modal_title = page.locator("#stage-modal-title").inner_text().strip()
             page.keyboard.press("ArrowRight")
             expect(page.locator("#stage-modal-title")).not_to_have_text(first_modal_title)
             second_modal_title = page.locator("#stage-modal-title").inner_text().strip()
             assert second_modal_title != ""
+
+            expect(modal_photo).to_be_visible()
+            page.wait_for_function(
+                """(prevSrc) => {
+                    const img = document.querySelector('#stage-modal-visual img.stage-playbill__photo');
+                    return Boolean(img && (img.getAttribute('src') || '') !== prevSrc && img.complete);
+                }""",
+                arg=first_modal_photo_src,
+                timeout=10000,
+            )
+            second_photo_info = modal_photo.evaluate(
+                "el => ({ src: el.getAttribute('src') || '', complete: el.complete, naturalWidth: el.naturalWidth })"
+            )
+            assert second_photo_info["src"] != first_modal_photo_src, (
+                f"Expected #stage-modal-visual photo src to update after ArrowRight, still {second_photo_info['src']!r}"
+            )
+            assert (
+                second_photo_info["complete"] is True and second_photo_info["naturalWidth"] > 0
+            ), f"Broken updated #stage-modal-visual photo: {second_photo_info}"
             log_pass(
-                f"Stage Playbill modal opens ({track_count} tracks) & ArrowRight navigates ({first_modal_title} -> {second_modal_title})"
+                f"Stage Playbill modal opens ({track_count} tracks), photo/credit render, & ArrowRight navigates ({first_modal_title} -> {second_modal_title})"
             )
 
             # Save stage and verify persistence across reload
@@ -484,12 +575,14 @@ def main() -> int:
             page.keyboard.press("Escape")
             expect(stage_modal).to_have_attribute("aria-hidden", "true")
 
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="load")
             expect(page.locator("#stage-saved-count")).to_have_text("1")
             log_pass("Saved stage count persists across page reload")
 
             # Filter by saved toggle & test play button in modal
             page.locator("#stage-gallery").scroll_into_view_if_needed()
+            settle_lazy_images_and_network(page)
             page.locator("#stage-saved-toggle").click()
             expect(stage_cards).to_have_count(1)
 
@@ -503,6 +596,7 @@ def main() -> int:
                 page.keyboard.press("Escape")
                 page.locator("#stage-saved-toggle").click()
                 expect(stage_cards).to_have_count(8)
+                settle_lazy_images_and_network(page)
                 for idx in range(8):
                     stage_cards.nth(idx).locator(".stage-card__open-btn").click()
                     page.locator("#stage-modal-play-btn").click()
@@ -520,6 +614,7 @@ def main() -> int:
             ), f"Expected #radio-track-title to update from {before_radio_title!r}"
             expect(stage_modal).to_have_attribute("aria-hidden", "true")
             expect(stage_cards).to_have_count(8)
+            settle_lazy_images_and_network(page)
             log_pass(
                 f"Saved toggle filters to 1 card & #stage-modal-play-btn updates #radio-track-title ({before_radio_title} -> {after_radio_title})"
             )
@@ -567,6 +662,7 @@ def main() -> int:
             )
 
             # Reload persistence
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="load")
             quiz_panel = page.locator('[data-sanctuary-panel="quiz"]')
             if "is-active" not in (quiz_panel.get_attribute("class") or ""):
@@ -830,12 +926,14 @@ def main() -> int:
                     assert_no_horizontal_overflow(page_m, f"Mobile {vp_w}x{vp_h} ({tab_id})")
             log_pass("Full-page zero horizontal overflow verified on 390x844 and 375x667")
 
+            settle_lazy_images_and_network(page_m)
             mobile_ctx.close()
 
             # ------------------------------------------------------------------
             # F. Dedicated Six Member Profile Pages (/members/<id>) — Desktop & Mobile E2E
             # ------------------------------------------------------------------
             page.set_viewport_size({"width": 1440, "height": 900})
+            settle_lazy_images_and_network(page)
             page.goto(base_url, wait_until="networkidle")
 
             # 1. Homepage profile links & Dossier modal -> /members/yujin
@@ -902,10 +1000,38 @@ def main() -> int:
                 for idx in range(credit_count):
                     assert credits.nth(idx).inner_text().strip() != ""
 
-                stages = page.locator("#member-stages-grid .member-stage-card")
+                stages_grid = page.locator("#member-stages-grid")
+                stages_grid.scroll_into_view_if_needed()
+                stages = stages_grid.locator(".member-stage-card")
                 expect(stages).to_have_count(2)
                 for idx in range(2):
+                    stages.nth(idx).scroll_into_view_if_needed()
                     assert stages.nth(idx).inner_text().strip() != ""
+
+                member_stage_photos = stages_grid.locator("img.member-stage-card__photo")
+                expect(member_stage_photos).to_have_count(2)
+                page.wait_for_function(
+                    """() => {
+                        const imgs = Array.from(document.querySelectorAll('#member-stages-grid img.member-stage-card__photo'));
+                        return imgs.length === 2 && imgs.every((img) => img.complete);
+                    }""",
+                    timeout=10000,
+                )
+                member_stage_photo_meta = member_stage_photos.evaluate_all(
+                    """(imgs) => imgs.map((img) => ({
+                        src: img.getAttribute('src') || '',
+                        complete: img.complete,
+                        naturalWidth: img.naturalWidth,
+                    }))"""
+                )
+                assert len(member_stage_photo_meta) == 2
+                for item in member_stage_photo_meta:
+                    assert "/assets/images/stages/" in item["src"], (
+                        f"Expected /assets/images/stages/ in member stage photo src for {member_id}, got {item}"
+                    )
+                    assert (
+                        item["complete"] is True and item["naturalWidth"] > 0
+                    ), f"Broken member stage photo for {member_id}: {item}"
 
                 minive_card = page.locator("#member-minive-card")
                 expect(minive_card).to_be_visible()
@@ -923,12 +1049,14 @@ def main() -> int:
             expect(page.locator("#member-name-en")).to_have_text("JANG WONYOUNG")
             page.wait_for_load_state("networkidle")
             assert page.evaluate("() => window.__atelierSpaMarker") == "alive", "Expected pushState SPA transition without reload"
+            settle_lazy_images_and_network(page)
 
             page.go_back()
             expect(page).to_have_url(prev_url)
             expect(page.locator("#member-name-en")).to_have_text(prev_name)
             page.wait_for_load_state("networkidle")
             assert page.evaluate("() => window.__atelierSpaMarker") == "alive", "Expected popstate restore without reload"
+            settle_lazy_images_and_network(page)
             log_pass("#member-switcher SPA pushState switching and popstate go_back() verified")
 
             # 4. Bias synchronization (/members/rei -> /)
@@ -939,6 +1067,7 @@ def main() -> int:
             expect(bias_btn).to_have_class(re.compile(r"\bis-active\b"))
             expect(page.locator("#member-header-bias-badge")).to_contain_text("直井怜")
 
+            settle_lazy_images_and_network(page)
             page.goto(base_url, wait_until="networkidle")
             expect(page.locator("#bias-indicator-text")).to_contain_text("直井怜")
             log_pass("Member Bias synchronization from /members/rei to homepage #bias-indicator-text verified")
@@ -951,6 +1080,15 @@ def main() -> int:
             page.locator("#member-next-quote-btn").click()
             expect(quote_card).not_to_have_text(initial_quote_text)
             assert quote_card.inner_text().strip() != ""
+            page.locator("#member-stages-grid").scroll_into_view_if_needed()
+            page.wait_for_function(
+                """() => {
+                    const imgs = Array.from(document.querySelectorAll('#member-stages-grid img.member-stage-card__photo'));
+                    return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+                }""",
+                timeout=10000,
+            )
+            settle_lazy_images_and_network(page)
             log_pass("Quote cycling via #member-next-quote-btn verified on /members/liz")
 
             # 6. Live backend /api/letters integration on /members/gaeul & cross-view on /
@@ -974,6 +1112,7 @@ def main() -> int:
             gaeul_letter_id = created_card.get_attribute("data-letter-id")
             assert gaeul_letter_id, "Expected data-letter-id on created member letter"
 
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="networkidle")
             expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
             reloaded_gaeul_card = page.locator(
@@ -994,6 +1133,7 @@ def main() -> int:
             expect(gaeul_heart_btn).to_have_attribute("aria-pressed", "true")
             expect(gaeul_heart_btn).to_contain_text("1")
 
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="networkidle")
             expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
             persisted_heart_btn = page.locator(
@@ -1003,6 +1143,7 @@ def main() -> int:
             expect(persisted_heart_btn).to_contain_text("1")
 
             # Verify letter appears on homepage / under #sanctuary #tab-letters filtered to gaeul
+            settle_lazy_images_and_network(page)
             page.goto(base_url, wait_until="networkidle")
             page.locator("#sanctuary").scroll_into_view_if_needed()
             page.locator("#tab-letters").click()
@@ -1016,6 +1157,7 @@ def main() -> int:
             expect(home_gaeul_note).to_contain_text(gaeul_body)
 
             # Return to /members/gaeul, delete created letter, and verify persistence across reload
+            settle_lazy_images_and_network(page)
             page.goto(gaeul_url, wait_until="networkidle")
             expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
             page.locator(
@@ -1027,6 +1169,7 @@ def main() -> int:
                 )
             ).to_have_count(0)
 
+            settle_lazy_images_and_network(page)
             page.reload(wait_until="networkidle")
             expect(page.locator("#member-letters-sync-status")).to_have_class(re.compile(r"\bis-live\b"))
             expect(
@@ -1116,6 +1259,15 @@ def main() -> int:
                 page_mf.locator("#member-back-to-top").tap()
                 page_mf.wait_for_function("() => window.scrollY < 100", timeout=5000)
 
+            page_mf.locator("#member-stages-grid").scroll_into_view_if_needed()
+            page_mf.wait_for_function(
+                """() => {
+                    const imgs = Array.from(document.querySelectorAll('#member-stages-grid img.member-stage-card__photo'));
+                    return imgs.length === 2 && imgs.every((img) => img.complete && img.naturalWidth > 0);
+                }""",
+                timeout=10000,
+            )
+            settle_lazy_images_and_network(page_mf)
             mobile_ctx_f.close()
             log_pass("Touch-enabled mobile E2E on /members/wonyoung passed at 390x844 & 375x667")
 
@@ -1216,6 +1368,7 @@ def main() -> int:
             log_pass("Homepage #letters-security-badge, client XSS spam guard, and Yujin 460x613 portrait verified")
 
             # 3. /members/yujin security badge, 460x613 portrait, and mobile 390x844 overflow checks
+            settle_lazy_images_and_network(page)
             page.goto(f"{origin_url}/members/yujin", wait_until="networkidle")
             expect(page.locator("#member-letters-security-badge")).to_be_visible()
             page.wait_for_function(
@@ -1240,6 +1393,7 @@ def main() -> int:
             expect(page.locator("#member-letters-security-badge")).to_be_visible()
             assert_no_horizontal_overflow(page, "Section G Mobile 390x844 (/members/yujin #member-letters)")
 
+            settle_lazy_images_and_network(page)
             page.goto(base_url, wait_until="networkidle")
             page.locator("#sanctuary").scroll_into_view_if_needed()
             page.locator("#tab-letters").click()
@@ -1249,6 +1403,7 @@ def main() -> int:
             assert_no_horizontal_overflow(page, "Section G Mobile 390x844 (/ #letters-wall-grid)")
             log_pass("Section G /members/yujin 460x613 portrait, #member-letters-security-badge, and mobile 390x844 overflow verified")
 
+            settle_lazy_images_and_network(page)
             browser.close()
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"

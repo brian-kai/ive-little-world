@@ -187,6 +187,7 @@
 
 .stage-card__plate {
   position: relative;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -216,9 +217,61 @@
   inset: 11px;
 }
 
+.stage-card__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-pos, center 35%);
+  filter: contrast(1.03) saturate(0.97);
+  transition: transform 900ms var(--ease-editorial), filter 600ms var(--ease-editorial);
+  z-index: 0;
+  display: block;
+}
+
+.stage-card:hover .stage-card__photo {
+  transform: scale(1.045);
+  filter: contrast(1.05) saturate(1.03);
+}
+
+.stage-card__scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(16, 13, 11, 0.56) 0%,
+    rgba(16, 13, 11, 0.14) 24%,
+    rgba(16, 13, 11, 0) 46%,
+    rgba(16, 13, 11, 0) 62%,
+    rgba(16, 13, 11, 0.62) 88%,
+    rgba(16, 13, 11, 0.82) 100%
+  );
+}
+
+.stage-card__plate:not(.has-photo) .stage-card__scrim {
+  display: none;
+}
+
+.stage-card__plate.has-photo::before {
+  z-index: 2;
+  border-color: rgba(255, 253, 249, 0.34);
+  opacity: 0.72;
+}
+
+.stage-card:hover .stage-card__plate.has-photo::before {
+  opacity: 0.95;
+}
+
+.stage-card__plate.has-photo .stage-card__svg {
+  display: none;
+}
+
 .stage-card__plate-top {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -228,10 +281,17 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: currentColor;
+  text-shadow: 0 1px 10px rgba(10, 8, 7, 0.65);
+  min-width: 0;
+}
+
+.stage-card__plate-top > span {
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .stage-card__plate-top > span:not(.stage-card__saved-badge):nth-child(2) {
-  color: rgba(246, 241, 233, 0.82);
+  color: rgba(246, 241, 233, 0.88);
   text-align: right;
 }
 
@@ -261,6 +321,28 @@
   transform: scale(1.03);
 }
 
+.stage-card__plate-foot {
+  position: relative;
+  z-index: 3;
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.stage-card__plate-loc {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 0.86rem;
+  line-height: 1.3;
+  color: rgba(250, 247, 242, 0.92);
+  text-shadow: 0 1px 10px rgba(10, 8, 7, 0.7);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
 .stage-card__saved-badge {
   position: absolute;
   bottom: 0.9rem;
@@ -281,8 +363,10 @@
   pointer-events: none;
 }
 
-.stage-card__plate-top .stage-card__saved-badge {
+.stage-card__plate-top .stage-card__saved-badge,
+.stage-card__plate-foot .stage-card__saved-badge {
   position: static;
+  flex-shrink: 0;
   color: var(--gold-light);
 }
 
@@ -517,16 +601,20 @@
   text-transform: uppercase;
   color: var(--stage-accent, var(--gold-light));
   line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .stage-playbill__art {
   position: relative;
+  flex-shrink: 0;
   width: 100%;
   aspect-ratio: 16 / 9;
   padding: 1.15rem;
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
   background: var(--stage-bg, rgba(16, 13, 11, 0.36));
   color: var(--stage-accent, var(--gold-light));
   border: 1px solid rgba(250, 247, 242, 0.18);
@@ -539,6 +627,38 @@
   border: 1px solid currentColor;
   opacity: 0.2;
   pointer-events: none;
+}
+
+.stage-playbill__art.has-photo {
+  padding: 0;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.stage-playbill__art.has-photo::before {
+  z-index: 2;
+  border-color: rgba(255, 253, 249, 0.32);
+  opacity: 0.72;
+}
+
+.stage-playbill__photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-pos, center 35%);
+  display: block;
+}
+
+.stage-playbill__art-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stage-playbill__art.has-photo .stage-playbill__art-fallback {
+  display: none;
 }
 
 .stage-playbill__art svg {
@@ -558,6 +678,8 @@
   font-size: 1.06rem;
   line-height: 1.45;
   color: var(--salon-ink);
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .stage-playbill__attendance {
@@ -570,6 +692,41 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--stage-accent, var(--gold-light));
+}
+
+.stage-playbill__credit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(250, 247, 242, 0.14);
+  min-width: 0;
+}
+
+.stage-playbill__credit {
+  font-family: var(--font-sans);
+  font-style: normal;
+  font-size: 0.64rem;
+  line-height: 1.45;
+  letter-spacing: 0.05em;
+  color: rgba(246, 241, 233, 0.72);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.stage-playbill__seal {
+  width: 48px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--stage-accent, var(--gold-light));
+  opacity: 0.78;
+}
+
+.stage-playbill__seal svg {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .stage-playbill__body {
@@ -799,6 +956,10 @@
     align-items: flex-start;
   }
 
+  .stage-gallery__toolbar > * {
+    min-width: 0;
+  }
+
   .stage-gallery__tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -871,6 +1032,7 @@
 
   .stage-playbill__visual,
   .stage-playbill__body {
+    flex-shrink: 0;
     padding: 1.35rem;
   }
 
@@ -907,6 +1069,19 @@
     padding: 0.95rem;
   }
 
+  .stage-card__plate-top {
+    gap: 0.5rem;
+    letter-spacing: 0.14em;
+  }
+
+  .stage-card__plate-foot {
+    gap: 0.5rem;
+  }
+
+  .stage-card__plate-loc {
+    font-size: 0.82rem;
+  }
+
   .stage-card__body {
     padding: 1.15rem;
   }
@@ -933,9 +1108,24 @@
 
 @media (hover: none) {
   .stage-card:hover,
+  .stage-card:hover .stage-card__photo,
   .stage-card:hover .stage-card__svg svg,
   #stage-modal-play-btn:hover {
     transform: none;
+  }
+
+  .stage-card:hover .stage-card__photo {
+    filter: contrast(1.03) saturate(0.97);
+  }
+
+  .stage-card:hover .stage-card__plate::before {
+    opacity: 0.22;
+    inset: 8px;
+  }
+
+  .stage-card:hover .stage-card__plate.has-photo::before {
+    opacity: 0.72;
+    inset: 8px;
   }
 
   .stage-card:hover {
@@ -957,6 +1147,7 @@
   .stage-saved-toggle,
   .stage-card,
   .stage-card__plate::before,
+  .stage-card__photo,
   .stage-card__svg svg,
   .stage-card__title,
   .stage-card__open-btn,
@@ -973,6 +1164,7 @@
   }
 
   .stage-card:hover,
+  .stage-card:hover .stage-card__photo,
   .stage-card:hover .stage-card__svg svg,
   #stage-modal-play-btn:hover {
     transform: none !important;
