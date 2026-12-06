@@ -22,6 +22,9 @@
 - **巡演與舞台典藏畫廊（La Galerie de Scène）**
   - 收錄首爾奧林匹克體操競技場、東京巨蛋、台北林口體育館、芝加哥與歐洲 Lollapalooza、MMA／MAMA 大賞舞台、二專《REVIVE+》Showcase 與五週年紀念舞台共 8 座代表性舞台畫報，並精選 Wikimedia Commons CC 授權真實演出與盛會攝影（含 SVG 線稿徽印與攝影授權署名）。
   - 支援世界巡演／國際音樂節／頒獎典禮／紀念舞台分類篩選與「已收藏舞台」書籤保存，點選畫報可展開對頁節目單（Playbill Modal），支援鍵盤 `←` / `→` / `Esc` 瀏覽、曲目表檢視與一鍵於 ATELIER RADIO 播放對應代表曲目。
+- **演唱會專區（Concert Vault · `/concerts`）**
+  - 為站長親自拍攝與收藏的現場演出打造獨立放映室頁面（[`concerts.html`](concerts.html)），支援 **Full Show／Fancam／Festival／Vlog** 分類篩選、即時關鍵字搜尋（標題、場館、城市、曲目、標籤）與日期／標題排序。
+  - 內建 16:9 劇院式暗調播放器彈窗（手機版自動切換為底頁 Bottom-Sheet），同時支援本機 MP4 / WebM 影片串流（含 HTTP Range `206` 支援）與 `youtube-nocookie.com` 隱私嵌入，並隨片呈現收錄曲目單與鍵盤 `←` / `→` / `Esc` 切換；上傳個人影片方式詳見 [`assets/videos/README.md`](assets/videos/README.md)。
 - **行動裝置觸控最佳化（Mobile UI/UX Polish）**：專為手機螢幕（`375px`–`430px`）打造精簡單行頂欄、`44×44px` 觸控漢堡選單＋模糊遮罩抽屜與快捷入口、雙欄繆思畫報、底頁式（Bottom-Sheet）人物誌與舞台節目單彈窗（含固定頂端關閉鈕與左右滑動換頁手勢）、水平捲動分類列、DIVE 會員卡預覽優先排版、iOS `16px` 防自動縮放輸入框、`safe-area-inset-bottom` 底部播放器與浮動回頂端按鈕。
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**
   - **今日 Lucky Vicky 靈感籤**：3D 翻牌語錄卡與每日推薦配樂。
@@ -34,6 +37,8 @@
 ```text
 ive-little-world/
 ├── index.html                        # 雜誌主頁面（語意化 HTML5，零外部字體 CDN 依賴）
+├── member.html                       # 六位繆思個人人物專誌頁（/members/:id）
+├── concerts.html                     # 演唱會專區頁面（/concerts，站長現場影像典藏）
 ├── package.json                      # 開發伺服器、建置驗證與自動化測試指令設定
 ├── vercel.json                       # Vercel 靜態資源＋Serverless API 部署與快取設定
 ├── .env.example                      # 資料庫與限流環境變數範本
@@ -49,23 +54,27 @@ ive-little-world/
 │   ├── fonts.css                     # 內嵌字體宣告（Cormorant Garamond / Noto Serif TC / Plus Jakarta Sans / Noto Sans TC）
 │   ├── main.css                      # 優雅雜誌風 Vanilla CSS 設計系統
 │   ├── stage-gallery.css             # 巡演與舞台典藏畫廊、舞台節目單彈窗樣式
+│   ├── concert-vault.css             # 演唱會專區、放映室卡片網格與劇院播放器樣式
 │   ├── soul-quiz.css                 # DIVE 靈魂專輯測驗與結果證書樣式
 │   ├── letters-wall.css              # 共享短箋牆同步徽章、排序篩選、骨架與響應式樣式
 │   └── mobile-ux.css                 # 手機版觸控動線、抽屜遮罩、底頁彈窗與安全區排版樣式
 ├── scripts/
 │   ├── data.js                       # 2021–2026 IVE 成員、音樂與語錄資料庫
 │   ├── stage-data.js                 # 巡演里程碑摘要與 8 大經典舞台檔案資料
+│   ├── concert-data.js               # 演唱會專區現場影像清單資料
 │   ├── quiz-data.js                  # 靈魂專輯測驗題庫、權重與時代解析資料
 │   ├── app.js                        # 核心互動引擎（人物誌、黑膠沙龍、抽籤、會員卡與 ATELIER_API）
 │   ├── stage-gallery.js              # 舞台畫廊篩選、收藏持久化與節目單彈窗模組
+│   ├── concert-vault.js              # 演唱會專區篩選、搜尋、排序與播放器彈窗控制器
 │   ├── soul-quiz.js                  # 靈魂專輯測驗計分、互動面板與 PNG 證書匯出模組
 │   ├── letters-client.js             # 共享短箋牆前端控制器（裝置識別碼、API 同步、離線降級）
 │   ├── mobile-ux.js                  # 行動裝置手勢切換、抽屜控制、分頁置中與回頂端互動模組
-│   ├── dev-server.mjs                # 本機全端開發伺服器（靜態頁面 + /api/* 路由）
+│   ├── dev-server.mjs                # 本機全端開發伺服器（靜態頁面 + /api/* 路由 + Range 串流）
 │   └── verify-build.mjs              # 建置與資料交叉驗證（JS/API 語法、資源路徑、HTML ID、CSS、vercel.json）
 ├── tests/
 │   ├── unit/
 │   │   ├── stage-gallery.test.mjs    # 舞台畫廊純函式與資料驗證單元測試
+│   │   ├── concert-vault.test.mjs    # 演唱會專區純函式與資料驗證單元測試
 │   │   ├── soul-quiz.test.mjs        # 靈魂測驗計分、可達性與資料驗證單元測試
 │   │   ├── letters-backend.test.mjs  # 後端驗證、限流與 File Store 持久層單元測試
 │   │   ├── letters-api.test.mjs      # /api/* HTTP 端點整合測試
@@ -76,6 +85,7 @@ ive-little-world/
 └── assets/
     ├── favicon.svg                   # ATELIER IVE 徽章圖示
     ├── fonts/                        # 全站本地 WOFF2 切分字體（跨地區不依賴 Google Fonts）
+    ├── videos/                       # 站長現場錄影 MP4 / WebM 與封面縮圖（含上傳指南 README）
     └── images/
         ├── atelier-cover.jpg         # 封面靜物攝影
         ├── atelier-preface.jpg       # 序言晨光靜物攝影

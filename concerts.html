@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>演唱會專區 CONCERT VAULT — ATELIER IVE 五週年典藏影像館</title>
+  <meta
+    name="description"
+    content="ATELIER IVE 演唱會專區（Concert Vault）：收錄站長親攝與典藏的 IVE 現場演出影像、安可直拍、音樂節與追星紀錄，搭配法式放映室暗調播放器與曲目單。"
+  />
+  <meta property="og:title" content="演唱會專區 CONCERT VAULT — ATELIER IVE" />
+  <meta
+    property="og:description"
+    content="從應援棒的光海到安可時的最後一聲合唱——典藏親自走進場館錄下的每一段 IVE 現場影像。"
+  />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#FAF7F2" />
+
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link
+    rel="preload"
+    href="/assets/fonts/cormorant-garamond/cormorant-garamond-010.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link
+    rel="preload"
+    href="/assets/fonts/cormorant-garamond/cormorant-garamond-005.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link
+    rel="preload"
+    href="/assets/fonts/plus-jakarta-sans/plus-jakarta-sans-004.woff2"
+    as="font"
+    type="font/woff2"
+    crossorigin
+  />
+  <link rel="stylesheet" href="/styles/fonts.css" />
+  <link rel="stylesheet" href="/styles/main.css" />
+  <link rel="stylesheet" href="/styles/mobile-ux.css" />
+  <link rel="stylesheet" href="/styles/concert-vault.css" />
+</head>
+<body class="concert-page">
+  <a href="#main-content" class="sr-only">跳至主要內容</a>
+
+  <!-- Top Editorial Folio Strip -->
+  <div class="folio-bar">
+    <div class="container folio-bar__inner">
+      <span>CONCERT VAULT — ATELIER IVE ARCHIVE</span>
+      <span class="folio-bar__meta-desktop">EST. 2021.12.01 · FRONT ROW DIARIES &amp; LIVE RECORDINGS</span>
+      <span class="folio-bar__counter">SALLE DE PROJECTION · DIVE</span>
+    </div>
+  </div>
+
+  <!-- Sticky Magazine Masthead -->
+  <header class="masthead" id="masthead">
+    <div class="container masthead__inner">
+      <a href="/" class="masthead__brand" aria-label="ATELIER IVE 回到主雜誌封面">
+        ATELIER <em>IVE</em>
+      </a>
+
+      <nav class="masthead__nav" aria-label="主導覽選單">
+        <a href="/#cover" class="masthead__page-link">封面特集</a>
+        <a href="/#muses" class="masthead__page-link">六位繆思</a>
+        <a href="/#salon" class="masthead__page-link">音樂沙龍</a>
+        <a href="/#chronicle" class="masthead__page-link">五年編年</a>
+        <a href="/#stage-gallery" class="masthead__page-link">舞台畫廊</a>
+        <a href="/#sanctuary" class="masthead__page-link">DIVE 手札</a>
+        <a href="/concerts" class="masthead__page-link is-active" aria-current="page">演唱會專區</a>
+      </nav>
+
+      <div class="masthead__actions">
+        <a href="/" class="btn-editorial-sm">← 主雜誌封面</a>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobile-menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-nav"
+          aria-label="展開導覽選單"
+        >
+          ☰
+        </button>
+      </div>
+    </div>
+    <div class="masthead__progress" id="reading-progress" aria-hidden="true"></div>
+
+    <!-- Mobile Navigation Drawer -->
+    <nav class="mobile-nav" id="mobile-nav" aria-label="行動版選單" aria-hidden="true">
+      <ul class="mobile-nav__list">
+        <li><a href="/#cover" class="mobile-nav__link"><span>封面特集</span><span>Cover Story</span></a></li>
+        <li><a href="/#muses" class="mobile-nav__link"><span>六位繆思</span><span>Les Six Muses</span></a></li>
+        <li><a href="/#salon" class="mobile-nav__link"><span>音樂沙龍</span><span>Salon de Vinyle</span></a></li>
+        <li><a href="/#chronicle" class="mobile-nav__link"><span>五年編年</span><span>Chronique</span></a></li>
+        <li><a href="/#stage-gallery" class="mobile-nav__link"><span>舞台畫廊</span><span>La Galerie</span></a></li>
+        <li><a href="/#sanctuary" class="mobile-nav__link"><span>DIVE 手札</span><span>Le Sanctuaire</span></a></li>
+        <li><a href="/concerts" class="mobile-nav__link is-active" aria-current="page"><span>演唱會專區</span><span>Concert Vault</span></a></li>
+      </ul>
+      <div class="mobile-nav__muses" aria-label="六位成員個人專頁">
+        <div class="mobile-nav__muses-label">LES SIX MUSES · 個人專頁</div>
+        <div class="mobile-nav__muses-grid">
+          <a href="/members/yujin" class="mobile-nav__muse-pill">YUJIN 安俞真</a>
+          <a href="/members/gaeul" class="mobile-nav__muse-pill">GAEUL 金秋天</a>
+          <a href="/members/rei" class="mobile-nav__muse-pill">REI 直井怜</a>
+          <a href="/members/wonyoung" class="mobile-nav__muse-pill">WONYOUNG 張員瑛</a>
+          <a href="/members/liz" class="mobile-nav__muse-pill">LIZ 金志垣</a>
+          <a href="/members/leeseo" class="mobile-nav__muse-pill">LEESEO 李賢瑞</a>
+        </div>
+      </div>
+      <div class="mobile-nav__actions">
+        <a href="/" class="btn-primary mobile-nav__action-btn">← 返回主雜誌封面</a>
+        <a href="/#stage-gallery" class="btn-outline mobile-nav__action-btn">舞台典藏畫廊</a>
+      </div>
+    </nav>
+  </header>
+  <div class="mobile-nav-backdrop" id="mobile-nav-backdrop" aria-hidden="true"></div>
+
+  <main id="main-content">
+    <!-- ====================================================================
+         CONCERT VAULT — FRONT ROW DIARIES & PERSONAL LIVE ARCHIVE
+         ==================================================================== -->
+    <section class="concert-vault" id="concert-vault" aria-labelledby="concert-vault-heading">
+      <!-- Editorial Paper Hero Spread -->
+      <header class="concert-vault__hero">
+        <div class="container concert-vault__hero-grid">
+          <div class="concert-vault__hero-copy">
+            <div class="concert-vault__eyebrow-row">
+              <span class="hero__eyebrow-line" aria-hidden="true"></span>
+              <p class="kicker concert-vault__eyebrow" data-concert-intro-eyebrow>
+                CONCERT VAULT · 演唱會專區
+              </p>
+            </div>
+            <h1 class="concert-vault__title" id="concert-vault-heading" data-concert-intro-title>
+              Front Row Diaries · 我的現場影像收藏
+            </h1>
+            <p class="concert-vault__lede" data-concert-intro-lede>
+              從應援棒的光海到安可時的最後一聲合唱——這裡收藏我親自走進場館、親手錄下的每一段 IVE 現場。按下播放，回到那個夜晚。
+            </p>
+          </div>
+
+          <aside class="concert-vault__ledger" aria-label="放映室典藏說明">
+            <div class="concert-vault__ledger-kicker">SCREENING ROOM NOTES</div>
+            <p class="concert-vault__ledger-text">
+              本專區支援站長自行上傳之 MP4 / WebM 現場實拍，以及 YouTube 隱私模式嵌入播放。點擊任一影像卡片開啟劇院放映室，搭配現場歌單與鍵盤 <code>←</code> / <code>→</code> / <code>Esc</code> 暢覽。
+            </p>
+            <dl class="concert-vault__ledger-meta">
+              <div>
+                <dt>格式支援</dt>
+                <dd>Local MP4 · WebM · YouTube</dd>
+              </div>
+              <div>
+                <dt>放映體驗</dt>
+                <dd>16:9 劇院比例 · Setlist 同步對照</dd>
+              </div>
+            </dl>
+          </aside>
+        </div>
+      </header>
+
+      <!-- Dark Salon Screening Catalog -->
+      <div class="concert-vault__catalog">
+        <div class="container">
+          <div class="concert-toolbar" aria-label="影像篩選與搜尋工具列">
+            <div
+              class="concert-filters"
+              id="concert-filters"
+              role="group"
+              aria-label="影像分類篩選"
+            ></div>
+
+            <div class="concert-controls">
+              <div class="concert-search-wrap">
+                <label class="sr-only" for="concert-search">
+                  搜尋演唱會影像（標題、場館、城市、曲目或標籤）
+                </label>
+                <span class="concert-search-wrap__icon" aria-hidden="true">⌕</span>
+                <input
+                  type="search"
+                  id="concert-search"
+                  class="concert-search-input"
+                  placeholder="搜尋標題、場館、曲目或標籤…"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="concert-sort-wrap">
+                <label class="concert-sort-label" for="concert-sort">排序</label>
+                <select id="concert-sort" class="concert-sort-select">
+                  <option value="newest" selected>最新日期 · Newest</option>
+                  <option value="oldest">最早日期 · Oldest</option>
+                  <option value="title">標題排序 · Title</option>
+                </select>
+              </div>
+
+              <div class="concert-count-badge" aria-live="polite">
+                收錄 <span id="concert-count">0</span> 部影像
+              </div>
+            </div>
+          </div>
+
+          <div class="concert-grid" id="concert-grid" aria-live="polite"></div>
+
+          <div class="concert-empty" id="concert-empty" hidden>
+            <div class="concert-empty__kicker">NO RECORDINGS MATCHED · 查無符合影像</div>
+            <p class="concert-empty__title">目前沒有符合篩選條件的現場影像</p>
+            <p class="concert-empty__desc">
+              試著切換分類標籤或清空搜尋關鍵字，重新瀏覽演唱會專區的收藏紀錄。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================================================================
+       COLOPHON FOOTER
+       ====================================================================== -->
+  <footer class="colophon">
+    <div class="container">
+      <div class="colophon__top">
+        <div>
+          <p class="colophon__logo">ATELIER <em>IVE</em></p>
+          <p class="colophon__desc">
+            一座以紙本雜誌美學與靜謐沙龍為靈感打造的 IVE 五週年非官方粉絲典藏空間。從 2021.12.01 至今，與全世界 DIVE 一同珍藏每一段現場光芒。
+          </p>
+          <p class="concert-colophon__back">
+            <a href="/" class="btn-editorial-sm">← 返回五週年主雜誌封面</a>
+          </p>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">ISSUE INDEX · 目錄</h3>
+          <ul class="colophon__links">
+            <li><a href="/#cover">封面特集 Cover Story</a></li>
+            <li><a href="/#muses">六位繆思 Les Six Muses</a></li>
+            <li><a href="/#salon">音樂沙龍 Salon de Vinyle</a></li>
+            <li><a href="/#chronicle">五年編年 Chronique 2021–2026</a></li>
+            <li><a href="/#stage-gallery">舞台畫廊 La Galerie de Scène</a></li>
+            <li><a href="/concerts">演唱會專區 Concert Vault</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">MEMBER PROFILES · 個人專頁</h3>
+          <ul class="colophon__links">
+            <li><a href="/members/yujin">I. 安俞真 AN YUJIN</a></li>
+            <li><a href="/members/gaeul">II. 金秋天 GAEUL</a></li>
+            <li><a href="/members/rei">III. 直井怜 REI</a></li>
+            <li><a href="/members/wonyoung">IV. 張員瑛 JANG WONYOUNG</a></li>
+            <li><a href="/members/liz">V. 金志垣 LIZ</a></li>
+            <li><a href="/members/leeseo">VI. 李賢瑞 LEESEO</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="colophon__heading">OFFICIAL CHANNELS · 官方連結</h3>
+          <ul class="colophon__links">
+            <li><a href="https://www.youtube.com/@IVEstarship" target="_blank" rel="noopener noreferrer">YouTube Official ↗</a></li>
+            <li><a href="https://www.instagram.com/ivestarship/" target="_blank" rel="noopener noreferrer">Instagram @ivestarship ↗</a></li>
+            <li><a href="https://x.com/IVEstarship" target="_blank" rel="noopener noreferrer">X (Twitter) @IVEstarship ↗</a></li>
+            <li><a href="https://ive-official.com/" target="_blank" rel="noopener noreferrer">IVE Official Website ↗</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="colophon__bottom">
+        <span>ATELIER IVE · CONCERT VAULT ARCHIVE — PERSONAL STAGE RECORDINGS &amp; DIVE MEMORIES</span>
+        <a href="#main-content">BACK TO TOP ↑</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cinematic Dark Player Modal -->
+  <div
+    class="concert-player-modal"
+    id="concert-player-modal"
+    aria-hidden="true"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="concert-player-title"
+  >
+    <div class="concert-player__backdrop" data-concert-close aria-hidden="true"></div>
+    <div class="concert-player__dialog" role="document">
+      <div class="concert-player__topbar">
+        <div class="concert-player__kicker">ATELIER IVE · SCREENING ROOM</div>
+        <div class="concert-player__nav-controls">
+          <button
+            type="button"
+            class="concert-player__nav-btn"
+            id="concert-player-prev"
+            aria-label="切換至上一部演唱會影像"
+          >
+            ← 上一部
+          </button>
+          <button
+            type="button"
+            class="concert-player__nav-btn"
+            id="concert-player-next"
+            aria-label="切換至下一部演唱會影像"
+          >
+            下一部 →
+          </button>
+          <button
+            type="button"
+            class="concert-player__close"
+            id="concert-player-close"
+            aria-label="關閉播放器視窗"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div class="concert-player__layout">
+        <div class="concert-player__screen">
+          <div class="concert-player__stage" id="concert-player-stage"></div>
+        </div>
+
+        <aside class="concert-player__sidebar">
+          <div class="concert-player__sidebar-head">
+            <p class="concert-player__meta" id="concert-player-meta"></p>
+            <h2 class="concert-player__title" id="concert-player-title"></h2>
+          </div>
+
+          <p class="concert-player__description" id="concert-player-description"></p>
+
+          <div class="concert-player__setlist-wrap">
+            <h3 class="concert-player__setlist-label">SETLIST · 收錄曲目</h3>
+            <ol class="concert-player__setlist" id="concert-player-setlist"></ol>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Mobile Back-to-Top Pill -->
+  <button
+    type="button"
+    class="mobile-back-to-top"
+    id="mobile-back-to-top"
+    aria-label="回到頁面頂端"
+    hidden
+  >
+    ↑ TOP
+  </button>
+
+  <script src="/scripts/concert-data.js"></script>
+  <script src="/scripts/concert-vault.js"></script>
+  <script src="/scripts/mobile-ux.js"></script>
+</body>
+</html>

@@ -92,6 +92,8 @@ function isRouteOnlyLink(cleanRel) {
     cleanRel === "/" ||
     cleanRel === "/member" ||
     cleanRel === "/member/" ||
+    cleanRel === "/concerts" ||
+    cleanRel === "/concerts/" ||
     /^\/members\/[a-z0-9-]+\/?$/i.test(cleanRel)
   );
 }
@@ -170,6 +172,7 @@ function checkHtmlFile(relPath) {
 
 checkHtmlFile("index.html");
 checkHtmlFile("member.html");
+checkHtmlFile("concerts.html");
 
 // 4. Check balanced braces in styles/*.css
 const stylesDir = path.join(ROOT, "styles");
@@ -177,6 +180,10 @@ const cssFiles = fs
   .readdirSync(stylesDir)
   .filter((name) => name.endsWith(".css"))
   .sort();
+
+if (!cssFiles.includes("concert-vault.css")) {
+  addError("Missing required stylesheet: styles/concert-vault.css");
+}
 
 if (cssFiles.length === 0) {
   addError("No CSS files found in styles/");
@@ -204,13 +211,15 @@ if (cssFiles.length === 0) {
 }
 
 // 5. Evaluate data scripts in vm and cross-validate references
-const sandbox = { window: {} };
+const sandbox = { window: {}, URL };
 const context = vm.createContext(sandbox);
 const dataFiles = [
   "scripts/data.js",
   "scripts/stage-data.js",
   "scripts/quiz-data.js",
-  "scripts/member-profiles-data.js"
+  "scripts/member-profiles-data.js",
+  "scripts/concert-data.js",
+  "scripts/concert-vault.js"
 ];
 
 for (const relFile of dataFiles) {
@@ -231,6 +240,8 @@ const atelierData = context.window.ATELIER_DATA;
 const stageData = context.window.ATELIER_STAGE_DATA;
 const quizData = context.window.ATELIER_QUIZ_DATA;
 const memberProfilesData = context.window.ATELIER_MEMBER_PROFILES;
+const concertData = context.window.CONCERT_DATA;
+const concertVaultApi = context.ATELIER_CONCERT_VAULT || context.CONCERT_VAULT;
 
 if (!atelierData || typeof atelierData !== "object") {
   addError("window.ATELIER_DATA was not populated by scripts/data.js");
@@ -395,6 +406,91 @@ if (!atelierData || typeof atelierData !== "object") {
             }
           }
         }
+      }
+    }
+  }
+}
+
+if (!concertData || typeof concertData !== "object") {
+  addError("window.CONCERT_DATA was not populated by scripts/concert-data.js");
+} else {
+  const categoryIds = new Set();
+  if (!Array.isArray(concertData.categories) || concertData.categories.length === 0) {
+    addError("window.CONCERT_DATA.categories must be a non-empty array");
+  } else {
+    for (const cat of concertData.categories) {
+      if (!cat || typeof cat.id !== "string" || !cat.id.trim()) {
+        addError("CONCERT_DATA.categories contains entry with missing id");
+        continue;
+      }
+      if (categoryIds.has(cat.id)) {
+        addError(`Duplicate concert category id "${cat.id}"`);
+      }
+      categoryIds.add(cat.id);
+    }
+  }
+
+  if (!Array.isArray(concertData.concerts) || concertData.concerts.length === 0) {
+    addError("window.CONCERT_DATA.concerts must be a non-empty array");
+  } else {
+    const seenConcertIds = new Set();
+    for (const entry of concertData.concerts) {
+      const label = entry && entry.id ? entry.id : "(unknown)";
+      if (!entry || typeof entry.id !== "string" || !entry.id.trim()) {
+        addError("CONCERT_DATA.concerts contains entry with missing id");
+        continue;
+      }
+      if (seenConcertIds.has(entry.id)) {
+        addError(`Duplicate concert id "${entry.id}" in CONCERT_DATA.concerts`);
+      }
+      seenConcertIds.add(entry.id);
+
+      if (concertVaultApi && typeof concertVaultApi.validateConcert === "function") {
+        const res = concertVaultApi.validateConcert(entry);
+        if (!res.valid) {
+          addError(`Concert "${label}" failed validateConcert(): ${res.errors.join("; ")}`);
+        }
+      }
+
+      if (!categoryIds.has(entry.category)) {
+        addError(`Concert "${label}" references unknown category "${entry.category}"`);
+      }
+
+      if (entry.source && entry.source.type === "local") {
+        const srcRel = typeof entry.source.src === "string" ? entry.source.src.trim() : "";
+        const resolvedSrc = path.resolve(ROOT, srcRel);
+        if (
+          !srcRel ||
+          !resolvedSrc.startsWith(ROOT + path.sep) ||
+          !fs.existsSync(resolvedSrc) ||
+          !fs.statSync(resolvedSrc).isFile() ||
+          fs.statSync(resolvedSrc).size <= 0
+        ) {
+          addError(`Concert "${label}" local video missing or empty on disk: "${srcRel}"`);
+        }
+
+        if (entry.source.poster) {
+          const posterRel = String(entry.source.poster).trim();
+          const resolvedPoster = path.resolve(ROOT, posterRel);
+          if (
+            !resolvedPoster.startsWith(ROOT + path.sep) ||
+            !fs.existsSync(resolvedPoster) ||
+            !fs.statSync(resolvedPoster).isFile() ||
+            fs.statSync(resolvedPoster).size <= 0
+          ) {
+            addError(`Concert "${label}" local poster missing or empty on disk: "${posterRel}"`);
+          }
+        }
+      } else if (entry.source && entry.source.type === "youtube") {
+        const ytId =
+          concertVaultApi && typeof concertVaultApi.parseYouTubeId === "function"
+            ? concertVaultApi.parseYouTubeId(entry.source.src)
+            : null;
+        if (!ytId) {
+          addError(`Concert "${label}" has unparseable YouTube src: "${entry.source.src}"`);
+        }
+      } else {
+        addError(`Concert "${label}" has unsupported source.type`);
       }
     }
   }

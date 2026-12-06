@@ -291,19 +291,22 @@ button {
 .masthead__nav {
   display: flex;
   align-items: center;
-  gap: clamp(1rem, 2.2vw, 2.2rem);
+  gap: clamp(0.8rem, 1.75vw, 1.85rem);
 }
 
-.masthead__link {
+.masthead__link,
+.masthead__page-link {
   position: relative;
   font-size: 0.78rem;
   letter-spacing: 0.1em;
   color: var(--ink-secondary);
   padding-block: 0.25rem;
+  white-space: nowrap;
   transition: color var(--transition-fast);
 }
 
-.masthead__link::after {
+.masthead__link::after,
+.masthead__page-link::after {
   content: "";
   position: absolute;
   left: 0;
@@ -317,12 +320,16 @@ button {
 }
 
 .masthead__link:hover,
-.masthead__link.is-active {
+.masthead__link.is-active,
+.masthead__page-link:hover,
+.masthead__page-link.is-active {
   color: var(--ink-primary);
 }
 
 .masthead__link:hover::after,
-.masthead__link.is-active::after {
+.masthead__link.is-active::after,
+.masthead__page-link:hover::after,
+.masthead__page-link.is-active::after {
   transform: scaleX(1);
 }
 
@@ -3030,5 +3037,100 @@ button {
     right: 0.75rem;
     bottom: 5.2rem;
     text-align: center;
+  }
+}
+
+/* Concert Vault Teaser CTA Strip (inside #stage-gallery on index.html) */
+.stage-vault-teaser {
+  margin-top: clamp(2.25rem, 4.5vw, 3.25rem);
+  padding: clamp(1.35rem, 3vw, 2rem) clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--salon-surface);
+  border: 1px solid rgba(207, 177, 127, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.15rem 2rem;
+}
+
+.stage-vault-teaser__copy {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.stage-vault-teaser__kicker {
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+
+.stage-vault-teaser__title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-serif-tc);
+  font-size: clamp(1.12rem, 1.9vw, 1.38rem);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--salon-ink);
+}
+
+.stage-vault-teaser__desc {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.7;
+  color: var(--salon-muted);
+}
+
+.stage-vault-teaser__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  padding: 0.78rem 1.55rem;
+  border: 1px solid var(--gold-light);
+  background: rgba(207, 177, 127, 0.12);
+  color: var(--gold-light);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.stage-vault-teaser__btn:hover {
+  background: var(--gold-light);
+  color: var(--salon-bg);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 960px) and (min-width: 769px) {
+  .masthead__nav {
+    gap: 0.65rem;
+  }
+
+  .masthead__link,
+  .masthead__page-link {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+  }
+}
+
+@media (max-width: 600px) {
+  .stage-vault-teaser__btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-vault-teaser__btn {
+    transition: none !important;
+  }
+
+  .stage-vault-teaser__btn:hover {
+    transform: none !important;
   }
 }

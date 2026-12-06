@@ -197,6 +197,33 @@ nav.member-switcher#member-switcher::-webkit-scrollbar {
   font-weight: 600;
 }
 
+a.member-masthead__vault-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0.32rem 0.72rem;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper-alabaster);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+a.member-masthead__vault-link:hover {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: var(--paper-ivory);
+}
+
 .member-masthead__bias-badge#member-header-bias-badge {
   display: inline-flex;
   align-items: center;
@@ -2206,8 +2233,14 @@ body.member-page .mobile-back-to-top#member-back-to-top[hidden] {
     white-space: nowrap;
   }
 
+  a.member-masthead__vault-link {
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+    padding: 0.28rem 0.58rem;
+  }
+
   .member-masthead__bias-badge#member-header-bias-badge {
-    max-width: 55%;
+    max-width: 48%;
     font-size: 0.6rem;
     letter-spacing: 0.1em;
     padding: 0.28rem 0.6rem;
