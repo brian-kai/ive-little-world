@@ -227,24 +227,29 @@
     if (!obj.source || typeof obj.source !== "object" || Array.isArray(obj.source)) {
       errors.push("source must be an object with type and src");
     } else {
-      const { type, src, poster } = obj.source;
-      if (type !== "local" && type !== "youtube") {
-        errors.push('source.type must be "local" or "youtube"');
-      } else if (typeof src !== "string" || !src.trim()) {
-        errors.push("source.src must be a non-empty string");
+      const { type, src, poster, posterUrl, videoBlob, blobUrl, localId } = obj.source;
+      if (type !== "local" && type !== "youtube" && type !== "blob") {
+        errors.push('source.type must be "local", "youtube", or "blob"');
       } else if (type === "youtube") {
-        if (!parseYouTubeId(src)) {
+        if (typeof src !== "string" || !src.trim() || !parseYouTubeId(src)) {
           errors.push("source.src must be a valid YouTube URL or 11-character video id");
         }
       } else if (type === "local") {
-        if (!isSafeRelativeAssetPath(src)) {
+        if (typeof src !== "string" || !src.trim() || !isSafeRelativeAssetPath(src)) {
           errors.push("source.src for local videos must be a safe relative path");
         }
+      } else if (type === "blob") {
+        // blob uploads accept videoBlob, blobUrl, localId, or src
       }
 
       if (poster !== undefined && poster !== null && poster !== "") {
-        if (!isSafeRelativeAssetPath(poster)) {
-          errors.push("source.poster must be a safe relative path when provided");
+        if (!isSafeRelativeAssetPath(poster) && !String(poster).startsWith("blob:") && !String(poster).startsWith("data:")) {
+          errors.push("source.poster must be a safe relative path or blob/data url when provided");
+        }
+      }
+      if (posterUrl !== undefined && posterUrl !== null && posterUrl !== "") {
+        if (!isSafeRelativeAssetPath(posterUrl) && !String(posterUrl).startsWith("blob:") && !String(posterUrl).startsWith("data:")) {
+          errors.push("source.posterUrl must be a safe relative path or blob/data url when provided");
         }
       }
     }
@@ -280,15 +285,21 @@
 
   function getConcertThumbnail(concert) {
     if (!concert || !concert.source || typeof concert.source !== "object") return "";
-    const { type, src, poster } = concert.source;
-    if (poster && isSafeRelativeAssetPath(poster)) {
-      return poster.trim();
+    const { type, src, poster, posterUrl } = concert.source;
+    if (posterUrl && (typeof posterUrl === "string" || String(posterUrl).startsWith("blob:") || String(posterUrl).startsWith("data:"))) {
+      return String(posterUrl).trim();
+    }
+    if (poster && (isSafeRelativeAssetPath(poster) || String(poster).startsWith("blob:") || String(poster).startsWith("data:"))) {
+      return String(poster).trim();
     }
     if (type === "youtube") {
       const ytId = parseYouTubeId(src);
       if (ytId) {
         return `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
       }
+    }
+    if (concert.origin === "local-upload" || type === "blob") {
+      return "assets/videos/poster-showcase-rehearsal.jpg";
     }
     return "";
   }
@@ -300,6 +311,15 @@
   function initConcertVault() {
     if (typeof document === "undefined") return;
 
+    // Ensure upload script is loaded if available
+    if (!globalThis.ATELIER_CONCERT_UPLOAD) {
+      try {
+        const s = document.createElement("script");
+        s.src = "/scripts/concert-upload.js";
+        document.head.appendChild(s);
+      } catch {}
+    }
+
     const rootSection = document.getElementById("concert-vault");
     if (!rootSection) return;
 
@@ -310,7 +330,7 @@
           ? CONCERT_DATA
           : null;
 
-    const allConcerts =
+    let allConcerts =
       dataSource && Array.isArray(dataSource.concerts) ? dataSource.concerts.slice() : [];
     const categories =
       dataSource && Array.isArray(dataSource.categories)
@@ -349,6 +369,9 @@
       activeIndex: -1,
       lastFocusedElement: null
     };
+
+    let activePlayerVideoObjectUrl = null;
+    const activePosterObjectUrls = new Set();
 
     function populateIntroSlots() {
       if (!dataSource || !dataSource.intro) return;
@@ -416,8 +439,19 @@
 
       const sourceBadge = document.createElement("span");
       sourceBadge.className = "concert-card__badge";
-      sourceBadge.textContent =
-        concert.source && concert.source.type === "youtube" ? "YOUTUBE" : "LOCAL";
+      if (concert.origin === "local-upload" || concert.source?.type === "blob") {
+        sourceBadge.classList.add("concert-card__badge--local");
+        sourceBadge.textContent = "本機上傳";
+      } else if (concert.origin === "cloud") {
+        sourceBadge.classList.add("concert-card__badge--cloud");
+        sourceBadge.textContent = "雲端收錄";
+      } else if (concert.origin === "local-youtube") {
+        sourceBadge.classList.add("concert-card__badge--local");
+        sourceBadge.textContent = "本機連結";
+      } else {
+        sourceBadge.textContent =
+          concert.source && concert.source.type === "youtube" ? "YOUTUBE" : "LOCAL";
+      }
       media.appendChild(sourceBadge);
 
       if (concert.duration) {
@@ -480,6 +514,20 @@
       playBtn.textContent = "播放影像 · Play";
       footer.appendChild(playBtn);
 
+      if (concert.canDelete === true) {
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "concert-card__delete-btn";
+        deleteBtn.setAttribute("data-concert-delete", concert.id);
+        deleteBtn.setAttribute("aria-label", `刪除 ${concert.title || "影像"}`);
+        deleteBtn.textContent = "刪除";
+        deleteBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeConcert(concert.id);
+        });
+        footer.appendChild(deleteBtn);
+      }
+
       body.appendChild(footer);
       article.appendChild(body);
 
@@ -511,6 +559,12 @@
     }
 
     function clearPlayerStage() {
+      if (activePlayerVideoObjectUrl) {
+        try {
+          URL.revokeObjectURL(activePlayerVideoObjectUrl);
+        } catch {}
+        activePlayerVideoObjectUrl = null;
+      }
       if (!stageEl) return;
       const existingVideo = stageEl.querySelector("video");
       if (existingVideo) {
@@ -518,9 +572,7 @@
           existingVideo.pause();
           existingVideo.removeAttribute("src");
           existingVideo.load();
-        } catch {
-          // ignore media reset errors in non-media environments
-        }
+        } catch {}
       }
       stageEl.replaceChildren();
     }
@@ -536,21 +588,47 @@
       clearPlayerStage();
 
       if (stageEl && concert.source) {
-        if (concert.source.type === "local" && isSafeRelativeAssetPath(concert.source.src)) {
+        const { type, src, poster, posterUrl, videoBlob, blobUrl } = concert.source;
+        if (type === "blob" || videoBlob || blobUrl) {
           const video = document.createElement("video");
           video.className = "concert-player__video";
           video.controls = true;
           video.playsInline = true;
           video.setAttribute("playsinline", "");
           video.preload = "metadata";
-          video.src = concert.source.src.trim();
-          if (concert.source.poster && isSafeRelativeAssetPath(concert.source.poster)) {
-            video.poster = concert.source.poster.trim();
+
+          if (blobUrl) {
+            video.src = blobUrl;
+          } else if (videoBlob) {
+            activePlayerVideoObjectUrl = URL.createObjectURL(videoBlob);
+            video.src = activePlayerVideoObjectUrl;
+          } else if (concert.videoBlob) {
+            activePlayerVideoObjectUrl = URL.createObjectURL(concert.videoBlob);
+            video.src = activePlayerVideoObjectUrl;
+          }
+
+          const thumb = getConcertThumbnail(concert);
+          if (thumb) {
+            video.poster = thumb;
           }
           video.textContent = "您的瀏覽器不支援 HTML5 影片播放。";
           stageEl.appendChild(video);
-        } else if (concert.source.type === "youtube") {
-          const embedUrl = buildEmbedUrl(concert.source.src);
+        } else if (type === "local" && isSafeRelativeAssetPath(src)) {
+          const video = document.createElement("video");
+          video.className = "concert-player__video";
+          video.controls = true;
+          video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.preload = "metadata";
+          video.src = src.trim();
+          const thumb = getConcertThumbnail(concert);
+          if (thumb) {
+            video.poster = thumb;
+          }
+          video.textContent = "您的瀏覽器不支援 HTML5 影片播放。";
+          stageEl.appendChild(video);
+        } else if (type === "youtube") {
+          const embedUrl = buildEmbedUrl(src);
           if (embedUrl) {
             const iframe = document.createElement("iframe");
             iframe.className = "concert-player__iframe";
@@ -593,6 +671,27 @@
           setlistFrag.appendChild(li);
         }
         modalSetlistEl.replaceChildren(setlistFrag);
+      }
+
+      // Manage player delete button in modal if present
+      let modalDelBtn = document.getElementById("concert-player-delete-btn");
+      if (!modalDelBtn && modalEl) {
+        const topbar = modalEl.querySelector(".concert-player__topbar") || modalEl;
+        modalDelBtn = document.createElement("button");
+        modalDelBtn.type = "button";
+        modalDelBtn.id = "concert-player-delete-btn";
+        modalDelBtn.className = "btn-editorial-sm concert-player__delete-btn";
+        topbar.appendChild(modalDelBtn);
+      }
+      if (modalDelBtn) {
+        if (concert.canDelete === true) {
+          modalDelBtn.hidden = false;
+          modalDelBtn.textContent = "刪除此影像";
+          modalDelBtn.onclick = () => removeConcert(concert.id);
+        } else {
+          modalDelBtn.hidden = true;
+          modalDelBtn.onclick = null;
+        }
       }
 
       const disableNav = state.visibleConcerts.length <= 1;
@@ -643,6 +742,71 @@
       renderPlayerAtIndex(state.activeIndex + delta);
     }
 
+    function addConcert(entry) {
+      if (!entry || typeof entry !== "object" || !entry.id) return;
+      const idx = allConcerts.findIndex((c) => c && c.id === entry.id);
+      if (idx !== -1) {
+        allConcerts[idx] = entry;
+      } else {
+        allConcerts.unshift(entry);
+      }
+      renderGrid();
+    }
+
+    async function removeConcert(id) {
+      if (!id) return;
+      const concertToRemove = allConcerts.find((c) => c && c.id === id);
+      if (concertToRemove && concertToRemove.canDelete) {
+        if (concertToRemove.origin === "local-upload" || concertToRemove.source?.type === "blob") {
+          if (globalThis.ATELIER_CONCERT_UPLOAD && typeof globalThis.ATELIER_CONCERT_UPLOAD.deleteLocalVideo === "function") {
+            await globalThis.ATELIER_CONCERT_UPLOAD.deleteLocalVideo(id);
+          }
+        } else if (concertToRemove.origin === "cloud" || concertToRemove.origin === "local-youtube") {
+          if (globalThis.ATELIER_CONCERT_UPLOAD && typeof globalThis.ATELIER_CONCERT_UPLOAD.deleteCloudConcert === "function") {
+            await globalThis.ATELIER_CONCERT_UPLOAD.deleteCloudConcert(id);
+          }
+        }
+      }
+
+      allConcerts = allConcerts.filter((c) => !c || c.id !== id);
+      if (modalEl && modalEl.classList.contains("is-open")) {
+        const activeConcert = state.visibleConcerts[state.activeIndex];
+        if (activeConcert && activeConcert.id === id) {
+          closePlayer();
+        }
+      }
+      renderGrid();
+
+      const statusEl = document.getElementById("concert-upload-status");
+      if (statusEl) {
+        statusEl.textContent = "已成功刪除該筆演唱會影像紀錄。";
+        statusEl.className = "concert-upload-status is-success";
+      }
+    }
+
+    async function refreshConcerts() {
+      const seed = dataSource && Array.isArray(dataSource.concerts) ? dataSource.concerts : [];
+      let cloud = [];
+      let local = [];
+      if (globalThis.ATELIER_CONCERT_UPLOAD) {
+        if (typeof globalThis.ATELIER_CONCERT_UPLOAD.fetchCloudConcerts === "function") {
+          cloud = await globalThis.ATELIER_CONCERT_UPLOAD.fetchCloudConcerts();
+        }
+        if (typeof globalThis.ATELIER_CONCERT_UPLOAD.listLocalVideos === "function") {
+          local = await globalThis.ATELIER_CONCERT_UPLOAD.listLocalVideos();
+        }
+      }
+      if (typeof window !== "undefined" && window.ATELIER_CONCERT_UPLOAD) {
+        if (typeof window.ATELIER_CONCERT_UPLOAD.mergeConcertLists === "function") {
+          allConcerts = window.ATELIER_CONCERT_UPLOAD.mergeConcertLists(seed, cloud, local);
+        }
+      }
+      renderGrid();
+    }
+
+    // Async load IndexedDB + Cloud on init
+    refreshConcerts();
+
     function bindEvents() {
       if (filtersEl) {
         filtersEl.addEventListener("click", (event) => {
@@ -678,6 +842,7 @@
         gridEl.addEventListener("click", (event) => {
           const card = event.target.closest("article.concert-card[data-concert-id]");
           if (!card) return;
+          if (event.target.closest("button[data-concert-delete]")) return; // handled separately
           const playBtn = card.querySelector("button.concert-card__play-btn");
           const clickedMedia = Boolean(event.target.closest(".concert-card__media"));
           const clickedPlay = Boolean(event.target.closest("button.concert-card__play-btn"));
@@ -726,12 +891,24 @@
           stepPlayer(1);
         }
       });
+
+      document.addEventListener("atelier:concert-added", (e) => {
+        if (e.detail) {
+          addConcert(e.detail);
+        }
+      });
     }
 
     populateIntroSlots();
     renderFilterButtons();
     renderGrid();
     bindEvents();
+
+    return {
+      addConcert,
+      removeConcert,
+      refreshConcerts
+    };
   }
 
   /* --------------------------------------------------------------------------
@@ -757,8 +934,31 @@
     validateConcert,
     getVisibleConcerts,
     getConcertThumbnail,
-    initConcertVault
+    initConcertVault,
+    addConcert: (entry) => {
+      if (globalThis.CONCERT_VAULT_CONTROLLER && typeof globalThis.CONCERT_VAULT_CONTROLLER.addConcert === "function") {
+        globalThis.CONCERT_VAULT_CONTROLLER.addConcert(entry);
+      }
+    },
+    removeConcert: (id) => {
+      if (globalThis.CONCERT_VAULT_CONTROLLER && typeof globalThis.CONCERT_VAULT_CONTROLLER.removeConcert === "function") {
+        globalThis.CONCERT_VAULT_CONTROLLER.removeConcert(id);
+      }
+    },
+    refreshConcerts: () => {
+      if (globalThis.CONCERT_VAULT_CONTROLLER && typeof globalThis.CONCERT_VAULT_CONTROLLER.refreshConcerts === "function") {
+        globalThis.CONCERT_VAULT_CONTROLLER.refreshConcerts();
+      }
+    }
   };
+
+  // Keep a reference to controller if initialized
+  if (typeof document !== "undefined") {
+    document.addEventListener("DOMContentLoaded", () => {
+      const ctrl = initConcertVault();
+      if (ctrl) globalThis.CONCERT_VAULT_CONTROLLER = ctrl;
+    });
+  }
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exportedApi;

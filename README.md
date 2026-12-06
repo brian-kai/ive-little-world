@@ -22,9 +22,10 @@
 - **巡演與舞台典藏畫廊（La Galerie de Scène）**
   - 收錄首爾奧林匹克體操競技場、東京巨蛋、台北林口體育館、芝加哥與歐洲 Lollapalooza、MMA／MAMA 大賞舞台、二專《REVIVE+》Showcase 與五週年紀念舞台共 8 座代表性舞台畫報，並精選 Wikimedia Commons CC 授權真實演出與盛會攝影（含 SVG 線稿徽印與攝影授權署名）。
   - 支援世界巡演／國際音樂節／頒獎典禮／紀念舞台分類篩選與「已收藏舞台」書籤保存，點選畫報可展開對頁節目單（Playbill Modal），支援鍵盤 `←` / `→` / `Esc` 瀏覽、曲目表檢視與一鍵於 ATELIER RADIO 播放對應代表曲目。
-- **演唱會專區（Concert Vault · `/concerts`）**
-  - 為站長親自拍攝與收藏的現場演出打造獨立放映室頁面（[`concerts.html`](concerts.html)），支援 **Full Show／Fancam／Festival／Vlog** 分類篩選、即時關鍵字搜尋（標題、場館、城市、曲目、標籤）與日期／標題排序。
-  - 內建 16:9 劇院式暗調播放器彈窗（手機版自動切換為底頁 Bottom-Sheet），同時支援本機 MP4 / WebM 影片串流（含 HTTP Range `206` 支援）與 `youtube-nocookie.com` 隱私嵌入，並隨片呈現收錄曲目單與鍵盤 `←` / `→` / `Esc` 切換；上傳個人影片方式詳見 [`assets/videos/README.md`](assets/videos/README.md)。
+- **演唱會專區與上傳室（Concert Vault & Upload Studio · `/concerts`）**
+  - 為站長與 DIVE 親自拍攝與收藏的現場演出打造獨立放映室頁面（[`concerts.html`](concerts.html)），支援 **Full Show／Fancam／Festival／Vlog** 分類篩選、即時關鍵字搜尋與日期／標題排序。
+  - **全新上傳工作室（Concert Upload Studio）**：支援雙模式上傳與收藏管理：(1) **本機影片檔案**（拖放 / 選擇 MP4 / WebM / MOV 檔案，自動偵測片長與封面，私密保存在瀏覽器 IndexedDB 中，重整不遺失）；(2) **YouTube 雲端同步**（貼上 YouTube 網址或 ID，透過 `/api/concerts` 儲存至雲端資料庫，所有裝置開啟皆可同步觀看）。支援自訂封面圖片、歌單與現場心情記錄，並可直接於放映室刪除個人收藏。
+  - 內建 16:9 劇院式暗調播放器彈窗，同時支援本機 Blob / 檔案串流與 `youtube-nocookie.com` 隱私嵌入，並隨片呈現收錄曲目單、原創標籤與鍵盤導航。
 - **行動裝置觸控最佳化（Mobile UI/UX Polish）**：專為手機螢幕（`375px`–`430px`）打造精簡單行頂欄、`44×44px` 觸控漢堡選單＋模糊遮罩抽屜與快捷入口、雙欄繆思畫報、底頁式（Bottom-Sheet）人物誌與舞台節目單彈窗（含固定頂端關閉鈕與左右滑動換頁手勢）、水平捲動分類列、DIVE 會員卡預覽優先排版、iOS `16px` 防自動縮放輸入框、`safe-area-inset-bottom` 底部播放器與浮動回頂端按鈕。
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**
   - **今日 Lucky Vicky 靈感籤**：3D 翻牌語錄卡與每日推薦配樂。

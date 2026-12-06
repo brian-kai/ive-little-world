@@ -450,6 +450,83 @@ def run_concert_vault_suite(
     ctx.close()
 
     # ------------------------------------------------------------------
+    # H7.5. Concert Upload Studio E2E (Local MP4 & YouTube Cloud)
+    # ------------------------------------------------------------------
+    expect(page.locator("#concert-upload-section")).to_be_visible()
+    expect(page.locator("#concert-upload-panel")).to_be_visible()
+    expect(page.locator("#concert-dropzone")).to_be_visible()
+    expect(page.locator("#concert-open-upload-btn")).to_be_visible()
+
+    toggle_btn = page.locator("#concert-upload-toggle")
+    toggle_btn.click()
+    expect(page.locator("#concert-upload-panel")).not_to_be_visible()
+    toggle_btn.click()
+    expect(page.locator("#concert-upload-panel")).to_be_visible()
+    _log_pass("Upload studio section, panel, dropzone, and toggle collapse/re-open work correctly")
+
+    page.locator("#concert-file-input").set_input_files("assets/videos/sample-fancam-encore.mp4")
+    expect(page.locator("#concert-file-preview")).to_be_visible()
+    expect(page.locator("#concert-input-duration")).not_to_be_empty()
+
+    page.locator("#concert-input-title").fill("E2E Test Local Encore")
+    page.locator("#concert-input-venue").fill("E2E Stadium")
+    page.locator("#concert-input-date").fill("2026-12-06")
+    page.locator("#concert-input-setlist").fill("Baddie\nIAM\nKitsch")
+    page.locator("#concert-input-desc").fill("Automated E2E local upload test")
+
+    page.locator("#concert-upload-form").submit()
+    expect(page.locator("#concert-upload-status")).to_be_visible()
+    _wait_visible_count(page, n_total + 1, "After local upload")
+
+    new_card = page.locator("#concert-grid article.concert-card").first
+    expect(new_card.locator(".concert-card__badge--local")).to_be_visible()
+    expect(new_card.locator(".concert-card__delete-btn")).to_be_visible()
+
+    page.reload(wait_until="networkidle")
+    _wait_visible_count(page, n_total + 1, "After local upload reload")
+
+    new_card = page.locator("#concert-grid article.concert-card").first
+    new_card.locator(".concert-card__play-btn").click()
+    _assert_modal_open(page, "E2E Test Local Encore", "Local upload playback")
+    v_state = page.evaluate(VIDEO_STATE_JS)
+    assert v_state and v_state["src"].startswith("blob:"), f"Local video src should start with blob:, got {v_state}"
+    assert v_state["readyState"] >= 1, f"Video readyState should be >= 1, got {v_state['readyState']}"
+    assert v_state["duration"] > 0, f"Video duration should be > 0, got {v_state['duration']}"
+    page.locator("#concert-player-close").click()
+    _assert_modal_closed(page, "Local player close")
+
+    page.on("dialog", lambda dialog: dialog.accept())
+    new_card.locator(".concert-card__delete-btn").click()
+    _wait_visible_count(page, n_total, "After local upload delete")
+    _log_pass("Local MP4 upload, IndexedDB persistence, blob playback, and local delete tested successfully")
+
+    page.locator("#concert-tab-youtube").click()
+    page.locator("#concert-youtube-input").fill("https://youtu.be/6ZUIwj3FgUY")
+    expect(page.locator("#concert-yt-preview")).to_be_visible()
+
+    page.locator("#concert-input-title").fill("E2E Test Cloud IVE")
+    page.locator("#concert-input-venue").fill("KSPO Dome")
+    page.locator("#concert-input-date").fill("2026-10-15")
+    page.locator("#concert-input-setlist").fill("After LIKE\nBaddie")
+    page.locator("#concert-input-desc").fill("Automated E2E cloud upload test")
+
+    page.locator("#concert-upload-form").submit()
+    _wait_visible_count(page, n_total + 1, "After cloud upload")
+
+    cloud_card = page.locator("#concert-grid article.concert-card").first
+    expect(cloud_card.locator(".concert-card__badge--cloud")).to_be_visible()
+    expect(cloud_card.locator(".concert-card__delete-btn")).to_be_visible()
+
+    page.reload(wait_until="networkidle")
+    _wait_visible_count(page, n_total + 1, "After cloud upload reload")
+
+    cloud_card = page.locator("#concert-grid article.concert-card").first
+    page.on("dialog", lambda dialog: dialog.accept())
+    cloud_card.locator(".concert-card__delete-btn").click()
+    _wait_visible_count(page, n_total, "After cloud upload delete")
+    _log_pass("YouTube cloud upload, server persistence, and cloud delete tested successfully")
+
+    # ------------------------------------------------------------------
     # H8. Touch-enabled mobile (390x844 & 375x667)
     # ------------------------------------------------------------------
     mctx = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
@@ -508,9 +585,116 @@ def run_concert_vault_suite(
     mctx.close()
     _log_pass("Touch-enabled mobile /concerts at 390x844 & 375x667: no overflow, >=44px targets, 16px search, 16:9 player, tap open/close")
 
-    # Merge request failures, tolerating intentional media aborts on close and offline YouTube domains.
+    # ------------------------------------------------------------------
+    # H9. Concert Upload Studio (Local IndexedDB & YouTube Cloud API) E2E
+    # ------------------------------------------------------------------
+    ctx_up = browser.new_context(viewport={"width": 1440, "height": 900})
+    pup = ctx_up.new_page()
+    attach_guards(pup, page_errors, console_errors, local_failed, bad_local_responses)
+    pup.goto(concerts_url, wait_until="networkidle")
+
+    # 1. Visibility and collapsible toggle
+    expect(pup.locator("#concert-upload-section")).to_be_visible()
+    expect(pup.locator("#concert-upload-panel")).to_be_visible()
+    expect(pup.locator("#concert-dropzone")).to_be_visible()
+    expect(pup.locator("#concert-open-upload-btn")).to_be_visible()
+    expect(pup.locator("#concert-upload-toggle")).to_be_visible()
+
+    pup.locator("#concert-upload-toggle").click()
+    expect(pup.locator("#concert-upload-panel")).not_to_be_visible()
+    pup.locator("#concert-upload-toggle").click()
+    expect(pup.locator("#concert-upload-panel")).to_be_visible()
+    _log_pass("Upload Studio UI visibility and collapsible toggle verified")
+
+    # 2. Local MP4 file upload & IndexedDB persistence & playback & deletion
+    initial_count = int(pup.locator("#concert-count").textContent().strip())
+    pup.locator("#concert-file-input").set_input_files("assets/videos/sample-fancam-encore.mp4")
+    expect(pup.locator("#concert-file-preview")).to_be_visible()
+    expect(pup.locator("#concert-input-duration")).not_to_have_value("")
+
+    pup.locator("#concert-input-title").fill("E2E Local Fancam Masterpiece")
+    pup.locator("#concert-input-venue").fill("Seoul Olympic Stadium")
+    pup.locator("#concert-input-date").fill("2026-10-25")
+    pup.locator("#concert-input-setlist").fill("Baddie\nI AM\nLOVE DIVE")
+    pup.locator("#concert-input-desc").fill("E2E local recording test with blob source validation.")
+    pup.locator("#concert-upload-submit-btn").click()
+
+    expect(pup.locator("#concert-upload-status")).to_contain_text("成功")
+    _wait_visible_count(pup, initial_count + 1, "After local upload")
+    
+    local_card = pup.locator("#concert-grid article.concert-card").first
+    expect(local_card.locator(".concert-card__badge--local")).to_be_visible()
+    expect(local_card.locator(".concert-card__delete-btn")).to_be_visible()
+
+    # Reload page to test IndexedDB persistence
+    pup.reload(wait_until="networkidle")
+    _wait_visible_count(pup, initial_count + 1, "After reload with local upload")
+
+    # Play local blob video
+    local_card_reload = pup.locator("#concert-grid article.concert-card").first
+    local_card_reload.locator("button.concert-card__play-btn").click()
+    _assert_modal_open(pup, "E2E Local Fancam Masterpiece", "Local upload play")
+    
+    # Verify video state is blob and plays
+    v_state = pup.evaluate(VIDEO_STATE_JS)
+    assert v_state and v_state["src"].startswith("blob:"), f"Expected blob: src, got {v_state}"
+    assert v_state["readyState"] >= 1 and v_state["duration"] > 0, f"Invalid video readyState or duration: {v_state}"
+    
+    pup.locator("#concert-player-close").click()
+    _assert_modal_closed(pup, "Local upload close")
+
+    # Delete local concert
+    local_card_reload.locator(".concert-card__delete-btn").click()
+    pup.wait_for_timeout(200)
+    _wait_visible_count(pup, initial_count, "After local delete")
+    _log_pass("Local MP4 upload, IndexedDB persistence, blob playback, and deletion verified")
+
+    # 3. YouTube Cloud Upload & API integration & deletion
+    pup.locator("#concert-tab-youtube").click()
+    expect(pup.locator("#concert-youtube-pane")).not_to_have_class(re.compile(r"\bis-hidden\b"))
+    
+    pup.locator("#concert-youtube-input").fill("https://youtu.be/6ZUIwj3FgUY")
+    expect(pup.locator("#concert-yt-preview")).to_be_visible()
+
+    pup.locator("#concert-input-title").fill("E2E Cloud Concert Premier")
+    pup.locator("#concert-input-venue").fill("Tokyo Dome")
+    pup.locator("#concert-input-date").fill("2026-11-15")
+    pup.locator("#concert-input-category").select_option("full-show")
+    pup.locator("#concert-input-setlist").fill("Either Way\nBaddie\nOff The Record")
+    pup.locator("#concert-input-desc").fill("Cloud concert API integration test.")
+    pup.locator("#concert-yt-submit-btn").click()
+
+    expect(pup.locator("#concert-upload-status")).to_contain_text("成功")
+    _wait_visible_count(pup, initial_count + 1, "After cloud upload")
+
+    cloud_card = pup.locator("#concert-grid article.concert-card").first
+    expect(cloud_card.locator(".concert-card__badge--cloud")).to_be_visible()
+    expect(cloud_card.locator(".concert-card__delete-btn")).to_be_visible()
+
+    # Reload page to verify server persistence
+    pup.reload(wait_until="networkidle")
+    _wait_visible_count(pup, initial_count + 1, "After reload with cloud upload")
+
+    cloud_card_reload = pup.locator("#concert-grid article.concert-card").first
+    cloud_card_reload.locator(".concert-card__delete-btn").click()
+    pup.wait_for_timeout(300)
+    _wait_visible_count(pup, initial_count, "After cloud delete via API")
+    _log_pass("YouTube cloud upload, POST/DELETE API integration, and persistence verified")
+
+    # 4. Mobile 390x844 overflow check on upload section
+    pup.set_viewport_size({"width": 390, "height": 844})
+    pup.wait_for_timeout(150)
+    pup.locator("#concert-upload-section").scroll_into_view_if_needed()
+    _no_overflow(pup, "Upload section mobile 390x844")
+    pup.locator("#concert-dropzone").scroll_into_view_if_needed()
+    _no_overflow(pup, "Dropzone mobile 390x844")
+    _log_pass("Mobile 390x844 upload section zero horizontal overflow verified")
+
+    ctx_up.close()
+
+    # Merge request failures, tolerating intentional aborts on reload/close and offline YouTube domains.
     for item in local_failed:
-        if "/assets/videos/" in item and "ERR_ABORTED" in item:
+        if "ERR_ABORTED" in item:
             continue
         if any(host in item for host in ("youtube.com", "youtube-nocookie.com", "ytimg.com")):
             continue

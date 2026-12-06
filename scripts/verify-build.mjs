@@ -167,6 +167,25 @@ function checkHtmlFile(relPath) {
     }
   }
 
+  if (relPath === "concerts.html") {
+    const requiredUploadIds = [
+      "concert-open-upload-btn",
+      "concert-upload-section",
+      "concert-upload-panel",
+      "concert-upload-form",
+      "concert-dropzone",
+      "concert-file-input",
+      "concert-youtube-input",
+      "concert-upload-submit",
+      "concert-upload-status"
+    ];
+    for (const reqId of requiredUploadIds) {
+      if (!idCounts.has(reqId)) {
+        addError(`concerts.html is missing required upload ID: "${reqId}"`);
+      }
+    }
+  }
+
   htmlIdSummary.push(`${relPath}:${idCounts.size}`);
 }
 

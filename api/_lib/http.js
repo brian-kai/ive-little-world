@@ -209,6 +209,25 @@ function getLetterIdFromRequest(req) {
   }
 }
 
+function getConcertIdFromRequest(req) {
+  if (req && req.query && req.query.id !== undefined) {
+    const rawId = Array.isArray(req.query.id) ? req.query.id[0] : req.query.id;
+    if (typeof rawId === "string" && rawId.trim()) {
+      return rawId.trim();
+    }
+  }
+
+  try {
+    const url = new URL((req && req.url) || "/", "http://localhost");
+    const match = url.pathname.match(/^\/api\/concerts\/([^/?#]+?)\/?$/);
+    if (!match) return null;
+    const decoded = decodeURIComponent(match[1]).trim();
+    return decoded || null;
+  } catch {
+    return null;
+  }
+}
+
 function getDeviceToken(req) {
   return getHeader(req, "x-atelier-device-token");
 }
@@ -274,6 +293,7 @@ module.exports = {
   getHeader,
   getQueryParams,
   getLetterIdFromRequest,
+  getConcertIdFromRequest,
   getDeviceToken,
   getClientIp,
   handleOptions

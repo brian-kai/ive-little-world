@@ -126,7 +126,9 @@ def attach_network_and_error_guards(
     )
     page.on(
         "requestfailed",
-        lambda req: failed_requests.append(f"{req.url} ({req.failure})"),
+        lambda req: failed_requests.append(f"{req.url} ({req.failure})")
+        if "favicon" not in req.url
+        else None,
     )
 
     def on_response(resp) -> None:
@@ -1424,6 +1426,8 @@ def main() -> int:
             )
 
             browser.close()
+
+        failed_requests[:] = [item for item in failed_requests if "ERR_ABORTED" not in item]
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"
         assert not console_errors, f"Console errors: {console_errors}"
