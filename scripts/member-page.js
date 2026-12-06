@@ -1517,12 +1517,29 @@
           .map((item) => {
             const stage = stagesById.get(item.stageId);
             if (!stage) return "";
+            const hasPhoto = isNonEmptyString(stage.photo);
+            const photoSrc = hasPhoto ? resolveRootAssetPath(stage.photo) : "";
+            const photoPos = stage.photoPosition || "center 35%";
+            const hasCredit = isNonEmptyString(stage.photoCredit);
             return `
             <article class="member-stage-card" style="--stage-bg: ${escapeHtml(
               stage.bg || "#1D1815"
-            )}; --stage-accent: ${escapeHtml(stage.accent || "#DFC28E")};">
-              <div class="member-stage-card__art">
-                ${stage.artworkSvg || ""}
+            )}; --stage-accent: ${escapeHtml(
+              stage.accent || "#DFC28E"
+            )}; --photo-pos: ${escapeHtml(photoPos)};">
+              <div class="member-stage-card__art${hasPhoto ? " has-photo" : ""}">
+                ${
+                  hasPhoto
+                    ? `<img class="member-stage-card__photo" src="${escapeHtml(
+                        photoSrc
+                      )}" alt="${escapeHtml(
+                        stage.photoAlt || stage.title
+                      )}" loading="lazy" decoding="async" /><div class="member-stage-card__scrim" aria-hidden="true"></div>`
+                    : ""
+                }
+                <div class="member-stage-card__svg-fallback" aria-hidden="true">${
+                  stage.artworkSvg || ""
+                }</div>
               </div>
               <div class="member-stage-card__body">
                 <div class="member-stage-card__meta">
@@ -1532,10 +1549,31 @@
                 <h4 class="member-stage-card__title">${escapeHtml(stage.title)}</h4>
                 <div class="kicker" style="font-size:0.62rem;">${escapeHtml(stage.venue)}</div>
                 <p class="member-stage-card__moment">${escapeHtml(item.memberMoment)}</p>
+                ${
+                  hasCredit
+                    ? `<div class="member-stage-card__credit">${escapeHtml(stage.photoCredit)}</div>`
+                    : ""
+                }
               </div>
             </article>`;
           })
           .join("");
+
+        stagesGrid.querySelectorAll(".member-stage-card__photo").forEach((img) => {
+          img.addEventListener(
+            "error",
+            () => {
+              const art = img.closest(".member-stage-card__art");
+              if (art) {
+                art.classList.remove("has-photo");
+                const scrim = art.querySelector(".member-stage-card__scrim");
+                if (scrim) scrim.remove();
+              }
+              img.remove();
+            },
+            { once: true }
+          );
+        });
       }
     }
 

@@ -138,6 +138,18 @@
       ) {
         errors.push(`${label} must have a non-empty setlist`);
       }
+
+      if (typeof stage.photo !== "string" || !stage.photo.trim()) {
+        errors.push(`${label} is missing photo`);
+      }
+
+      if (typeof stage.photoAlt !== "string" || !stage.photoAlt.trim()) {
+        errors.push(`${label} is missing photoAlt`);
+      }
+
+      if (typeof stage.photoCredit !== "string" || !stage.photoCredit.trim()) {
+        errors.push(`${label} is missing photoCredit`);
+      }
     });
 
     return {
@@ -322,18 +334,46 @@
         : null;
 
     const isSaved = galleryState.savedIds.includes(stage.id);
+    const hasPhoto = typeof stage.photo === "string" && stage.photo.trim().length > 0;
 
     visual.style.setProperty("--stage-accent", stage.accent || "#cfb17f");
     visual.style.setProperty("--stage-bg", stage.bg || "#1f1b18");
+    visual.style.setProperty("--photo-pos", stage.photoPosition || "center 35%");
 
     visual.innerHTML = `
       <div class="stage-playbill__plate-code">${escapeHtml(stage.plateNo)} · ${escapeHtml(stage.categoryLabel)}</div>
-      <div class="stage-playbill__art" aria-hidden="true">${stage.artworkSvg || ""}</div>
+      <div class="stage-playbill__art${hasPhoto ? " has-photo" : ""}">
+        ${
+          hasPhoto
+            ? `<img class="stage-playbill__photo" src="${escapeHtml(stage.photo)}" alt="${escapeHtml(stage.photoAlt || stage.title)}" decoding="async" />`
+            : ""
+        }
+        <div class="stage-playbill__art-fallback" aria-hidden="true">${stage.artworkSvg || ""}</div>
+      </div>
       <div class="stage-playbill__caption">
         <div>${escapeHtml(stage.city)} · ${escapeHtml(stage.date)}</div>
         <div class="stage-playbill__attendance">${escapeHtml(stage.attendance)}</div>
+        <div class="stage-playbill__credit-row">
+          <div class="stage-playbill__credit">${escapeHtml(stage.photoCredit || "Wikimedia Commons (CC)")}</div>
+          <div class="stage-playbill__seal" aria-hidden="true">${stage.artworkSvg || ""}</div>
+        </div>
       </div>
     `;
+
+    const modalPhoto = visual.querySelector(".stage-playbill__photo");
+    if (modalPhoto) {
+      modalPhoto.addEventListener(
+        "error",
+        () => {
+          const art = visual.querySelector(".stage-playbill__art");
+          if (art) {
+            art.classList.remove("has-photo");
+          }
+          modalPhoto.remove();
+        },
+        { once: true }
+      );
+    }
 
     body.innerHTML = `
       <div>
@@ -529,15 +569,25 @@
     grid.innerHTML = filtered
       .map((stage) => {
         const isSaved = galleryState.savedIds.includes(stage.id);
+        const hasPhoto = typeof stage.photo === "string" && stage.photo.trim().length > 0;
+        const photoPos = stage.photoPosition || "center 35%";
         return `
           <article class="stage-card" data-stage-id="${escapeHtml(stage.id)}" data-stage-category="${escapeHtml(stage.category)}">
-            <div class="stage-card__plate" style="--stage-accent: ${escapeHtml(stage.accent)}; --stage-bg: ${escapeHtml(stage.bg)};">
+            <div class="stage-card__plate${hasPhoto ? " has-photo" : ""}" style="--stage-accent: ${escapeHtml(stage.accent || "#cfb17f")}; --stage-bg: ${escapeHtml(stage.bg || "#1f1b18")}; --photo-pos: ${escapeHtml(photoPos)};">
+              ${
+                hasPhoto
+                  ? `<img class="stage-card__photo" src="${escapeHtml(stage.photo)}" alt="${escapeHtml(stage.photoAlt || stage.title)}" loading="lazy" decoding="async" /><div class="stage-card__scrim" aria-hidden="true"></div>`
+                  : ""
+              }
               <div class="stage-card__plate-top">
                 <span>${escapeHtml(stage.plateNo)}</span>
                 <span>${escapeHtml(stage.categoryLabel)}</span>
               </div>
               <div class="stage-card__svg" aria-hidden="true">${stage.artworkSvg || ""}</div>
-              ${isSaved ? '<span class="stage-card__saved-badge">★ SAVED</span>' : ""}
+              <div class="stage-card__plate-foot">
+                <span class="stage-card__plate-loc">${escapeHtml(stage.city)} · ${escapeHtml(stage.date)}</span>
+                ${isSaved ? '<span class="stage-card__saved-badge">★ SAVED</span>' : ""}
+              </div>
             </div>
 
             <div class="stage-card__body">
@@ -568,6 +618,22 @@
         `;
       })
       .join("");
+
+    grid.querySelectorAll(".stage-card__photo").forEach((img) => {
+      img.addEventListener(
+        "error",
+        () => {
+          const plate = img.closest(".stage-card__plate");
+          if (plate) {
+            plate.classList.remove("has-photo");
+            const scrim = plate.querySelector(".stage-card__scrim");
+            if (scrim) scrim.remove();
+          }
+          img.remove();
+        },
+        { once: true }
+      );
+    });
 
     grid.querySelectorAll(".stage-card").forEach((card) => {
       const stageId = card.getAttribute("data-stage-id");

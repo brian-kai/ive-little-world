@@ -136,7 +136,64 @@ test("getAdjacentStageIndex wraps forward and backward and handles total <= 0", 
   assert.equal(getAdjacentStageIndex(0, -1, -4), -1);
 });
 
-test("validateStageData passes on real data and flags invalid eraId and trackId", () => {
+test("every stage defines valid local photo metadata and existing JPEG assets", () => {
+  assert.equal(stageData.stages.length, 8);
+  const seenPhotos = new Set();
+  const stagesDir = path.resolve(repoRoot, "assets/images/stages");
+
+  for (const stage of stageData.stages) {
+    for (const field of ["photo", "photoAlt", "photoPosition", "photoCredit"]) {
+      assert.equal(
+        typeof stage[field],
+        "string",
+        `Expected ${stage.id}.${field} to be a string`
+      );
+      assert.ok(
+        stage[field].trim().length > 0,
+        `Expected ${stage.id}.${field} to be a non-empty string`
+      );
+    }
+
+    assert.ok(
+      stage.photo.startsWith("./assets/images/stages/"),
+      `Expected ${stage.id}.photo to start with "./assets/images/stages/", got "${stage.photo}"`
+    );
+    assert.ok(
+      !seenPhotos.has(stage.photo),
+      `Duplicate stage photo path "${stage.photo}"`
+    );
+    seenPhotos.add(stage.photo);
+
+    const resolvedPath = path.resolve(repoRoot, stage.photo);
+    const relativeToRepo = path.relative(repoRoot, resolvedPath);
+    assert.ok(
+      relativeToRepo && !relativeToRepo.startsWith("..") && !path.isAbsolute(relativeToRepo),
+      `Expected ${stage.id}.photo to resolve under repoRoot, got "${resolvedPath}"`
+    );
+    assert.ok(
+      resolvedPath.startsWith(`${stagesDir}${path.sep}`),
+      `Expected ${stage.id}.photo to resolve inside assets/images/stages/, got "${resolvedPath}"`
+    );
+    assert.ok(fs.existsSync(resolvedPath), `Missing stage photo file on disk: ${resolvedPath}`);
+
+    const stat = fs.statSync(resolvedPath);
+    assert.ok(stat.isFile(), `Expected regular file at ${resolvedPath}`);
+    assert.ok(
+      stat.size > 10240,
+      `Expected ${stage.id} photo size > 10240 bytes, got ${stat.size}`
+    );
+
+    const buf = fs.readFileSync(resolvedPath);
+    assert.ok(
+      buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff,
+      `Expected JPEG magic header bytes (ff d8 ff) in ${resolvedPath}`
+    );
+  }
+
+  assert.equal(seenPhotos.size, 8);
+});
+
+test("validateStageData passes on real data and flags invalid eraId, trackId, and photo metadata", () => {
   const validResult = validateStageData(stageData, atelierData);
   assert.deepEqual(validResult, { valid: true, errors: [] });
 
@@ -159,4 +216,39 @@ test("validateStageData passes on real data and flags invalid eraId and trackId"
   const badTrackResult = validateStageData(badTrackData, atelierData);
   assert.equal(badTrackResult.valid, false);
   assert.ok(badTrackResult.errors.length > 0);
+
+  for (const field of ["photo", "photoAlt", "photoCredit"]) {
+    const missingFieldData = {
+      ...stageData,
+      stages: stageData.stages.map((s, idx) => {
+        if (idx !== 0) return { ...s };
+        const copy = { ...s };
+        delete copy[field];
+        return copy;
+      })
+    };
+    const missingResult = validateStageData(missingFieldData, atelierData);
+    assert.equal(
+      missingResult.valid,
+      false,
+      `Expected missing ${field} to fail validateStageData`
+    );
+    assert.ok(Array.isArray(missingResult.errors) && missingResult.errors.length > 0);
+
+    for (const blankValue of ["", "   "]) {
+      const blankFieldData = {
+        ...stageData,
+        stages: stageData.stages.map((s, idx) =>
+          idx === 0 ? { ...s, [field]: blankValue } : { ...s }
+        )
+      };
+      const blankResult = validateStageData(blankFieldData, atelierData);
+      assert.equal(
+        blankResult.valid,
+        false,
+        `Expected blank ${field} (${JSON.stringify(blankValue)}) to fail validateStageData`
+      );
+      assert.ok(Array.isArray(blankResult.errors) && blankResult.errors.length > 0);
+    }
+  }
 });
