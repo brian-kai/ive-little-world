@@ -14,6 +14,8 @@ const healthHandler = require("../api/health.js");
 const lettersIndexHandler = require("../api/letters/index.js");
 const letterByIdHandler = require("../api/letters/[id].js");
 const letterLikeHandler = require("../api/letters/[id]/like.js");
+const concertsIndexHandler = require("../api/concerts/index.js");
+const concertByIdHandler = require("../api/concerts/[id].js");
 
 const MAX_URL_LENGTH = 2048;
 
@@ -68,7 +70,7 @@ export function parseByteRange(header, size) {
 
 export const STATIC_SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; connect-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self' https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com; font-src 'self'; connect-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://open.spotify.com; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -279,6 +281,12 @@ export function createAppServer() {
         return;
       }
 
+      if (pathname === "/api/concerts" || pathname === "/api/concerts/") {
+        req.query = buildQueryObject(parsedUrl.searchParams);
+        invokeApiHandler(concertsIndexHandler, req, res);
+        return;
+      }
+
       const likeMatch = pathname.match(/^\/api\/letters\/([^/]+)\/like\/?$/);
       if (likeMatch) {
         const decodedId = safeDecode(likeMatch[1]);
@@ -312,6 +320,24 @@ export function createAppServer() {
         }
         req.query = buildQueryObject(parsedUrl.searchParams, { id: decodedId });
         invokeApiHandler(letterByIdHandler, req, res);
+        return;
+      }
+
+      const concertIdMatch = pathname.match(/^\/api\/concerts\/([^/]+)\/?$/);
+      if (concertIdMatch) {
+        const decodedId = safeDecode(concertIdMatch[1]);
+        if (decodedId === null) {
+          sendJsonResponse(res, 400, {
+            ok: false,
+            error: {
+              code: "INVALID_ID",
+              message: "無效的演唱會編號"
+            }
+          });
+          return;
+        }
+        req.query = buildQueryObject(parsedUrl.searchParams, { id: decodedId });
+        invokeApiHandler(concertByIdHandler, req, res);
         return;
       }
 

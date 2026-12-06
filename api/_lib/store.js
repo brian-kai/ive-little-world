@@ -41,6 +41,12 @@ function resetStore() {
   testingStore = null;
   cachedStore = null;
   cachedKey = null;
+  try {
+    delete require.cache[require.resolve("./store-file")];
+    delete require.cache[require.resolve("./store-postgres")];
+  } catch {
+    // ignore
+  }
 }
 
 module.exports = {

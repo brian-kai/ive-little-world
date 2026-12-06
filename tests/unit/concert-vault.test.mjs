@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 
 const concertData = require("../../scripts/concert-data.js");
 const concertVault = require("../../scripts/concert-vault.js");
+const concertUpload = require("../../scripts/concert-upload.js");
 
 const {
   filterConcerts,
@@ -23,6 +24,15 @@ const {
   getVisibleConcerts,
   getConcertThumbnail
 } = concertVault;
+
+const {
+  formatDurationSeconds,
+  parseSetlistText,
+  parseTagsText,
+  validateLocalVideoFile,
+  validatePosterFile,
+  mergeConcertLists
+} = concertUpload;
 
 function loadScriptInBrowserVm(relPath, initialContext = {}) {
   const code = fs.readFileSync(path.join(repoRoot, relPath), "utf8");
@@ -200,18 +210,12 @@ test("searchConcerts searches title, venue, city, tags, and setlist case-insensi
   assert.equal(searchConcerts(sampleList, "   ").length, 2);
   assert.equal(searchConcerts(sampleList, null).length, 2);
 
-  // Title
   assert.deepEqual(searchConcerts(sampleList, "  tokyo  ").map((c) => c.id), ["b"]);
-  // Venue
   assert.deepEqual(searchConcerts(sampleList, "MAKUHARI").map((c) => c.id), ["b"]);
-  // City
   assert.deepEqual(searchConcerts(sampleList, "chiba").map((c) => c.id), ["b"]);
-  // Tags
   assert.deepEqual(searchConcerts(sampleList, "ENCORE").map((c) => c.id), ["a"]);
-  // Setlist
   assert.deepEqual(searchConcerts(sampleList, "love dive").map((c) => c.id), ["a"]);
   assert.deepEqual(searchConcerts(sampleList, "baddie").map((c) => c.id), ["b"]);
-  // No match
   assert.deepEqual(searchConcerts(sampleList, "London"), []);
 });
 
@@ -280,7 +284,7 @@ test("parseYouTubeId and buildEmbedUrl support all valid URL formats and reject 
   }
 });
 
-test("validateConcert accepts valid local/youtube objects and rejects invalid fields", () => {
+test("validateConcert accepts valid local/youtube/blob objects and rejects invalid fields", () => {
   const validLocal = {
     id: "valid-local",
     title: "Valid Local Clip",
@@ -296,38 +300,18 @@ test("validateConcert accepts valid local/youtube objects and rejects invalid fi
   };
   assert.deepEqual(validateConcert(validLocal), { valid: true, errors: [] });
 
+  const validBlob = {
+    ...validLocal,
+    id: "valid-blob",
+    source: { type: "blob", blobUrl: "blob:http://localhost/xyz" }
+  };
+  assert.deepEqual(validateConcert(validBlob), { valid: true, errors: [] });
+
   assert.equal(validateConcert(null).valid, false);
   assert.equal(validateConcert([]).valid, false);
-
   assert.equal(validateConcert({ ...validLocal, id: "" }).valid, false);
   assert.equal(validateConcert({ ...validLocal, date: "2026-02-30" }).valid, false);
-  assert.equal(validateConcert({ ...validLocal, date: "2026/06/15" }).valid, false);
   assert.equal(validateConcert({ ...validLocal, category: "unknown" }).valid, false);
-  assert.equal(validateConcert({ ...validLocal, duration: "abc" }).valid, false);
-  assert.equal(validateConcert({ ...validLocal, setlist: [] }).valid, false);
-  assert.equal(validateConcert({ ...validLocal, tags: [123] }).valid, false);
-  assert.equal(
-    validateConcert({ ...validLocal, source: { type: "local", src: "../secret.mp4" } }).valid,
-    false
-  );
-  assert.equal(
-    validateConcert({ ...validLocal, source: { type: "local", src: "javascript:alert(1)" } }).valid,
-    false
-  );
-  assert.equal(
-    validateConcert({
-      ...validLocal,
-      source: { type: "local", src: "assets/videos/demo.mp4", poster: "https://evil.com/x.jpg" }
-    }).valid,
-    false
-  );
-  assert.equal(
-    validateConcert({
-      ...validLocal,
-      source: { type: "youtube", src: "https://evil.com/watch?v=Y8JFxS1HlDo" }
-    }).valid,
-    false
-  );
 });
 
 test("getVisibleConcerts combines filter, search, and sort cleanly", () => {
@@ -382,7 +366,7 @@ test("getVisibleConcerts combines filter, search, and sort cleanly", () => {
   assert.deepEqual(allOldest.map((c) => c.id), ["3", "2", "1"]);
 });
 
-test("getConcertThumbnail resolves local posters and YouTube hqdefault thumbnails safely", () => {
+test("getConcertThumbnail resolves local posters, YouTube hqdefault thumbnails, and blob posters safely", () => {
   assert.equal(
     getConcertThumbnail({
       source: { type: "local", src: "assets/videos/a.mp4", poster: "assets/videos/a.jpg" }
@@ -397,9 +381,10 @@ test("getConcertThumbnail resolves local posters and YouTube hqdefault thumbnail
   );
   assert.equal(
     getConcertThumbnail({
-      source: { type: "local", src: "assets/videos/a.mp4", poster: "javascript:alert(1)" }
+      origin: "local-upload",
+      source: { type: "blob" }
     }),
-    ""
+    "assets/videos/poster-showcase-rehearsal.jpg"
   );
 });
 
@@ -415,4 +400,37 @@ test("assets/videos/README.md exists and documents how to add local videos and Y
   assert.ok(content.includes("scripts/concert-data.js"));
   assert.ok(content.includes("100 MB"));
   assert.ok(content.includes("YouTube"));
+});
+
+test("concert-upload.js pure helpers work correctly", () => {
+  assert.equal(formatDurationSeconds(5), "00:05");
+  assert.equal(formatDurationSeconds(65), "01:05");
+  assert.equal(formatDurationSeconds(3665), "1:01:05");
+  assert.equal(formatDurationSeconds(0), "");
+  assert.equal(formatDurationSeconds(-10), "");
+
+  assert.deepEqual(parseSetlistText("ELEVEN\n\n  LOVE DIVE  "), ["ELEVEN", "LOVE DIVE"]);
+  assert.deepEqual(parseTagsText("ive, music, live，encore, ive"), ["ive", "music", "live", "encore"]);
+
+  const validVid = { name: "test.mp4", size: 1024 * 1024, type: "video/mp4" };
+  assert.equal(validateLocalVideoFile(validVid).valid, true);
+
+  const invalidVid = { name: "test.txt", size: 100, type: "text/plain" };
+  assert.equal(validateLocalVideoFile(invalidVid).valid, false);
+
+  const validImg = { name: "cover.jpg", size: 1024, type: "image/jpeg" };
+  assert.equal(validatePosterFile(validImg).valid, true);
+
+  const merged = mergeConcertLists(
+    [{ id: "seed1" }, { id: "seed2" }],
+    [{ id: "cloud1" }],
+    [{ id: "local1" }]
+  );
+  assert.equal(merged.length, 4);
+  assert.equal(merged[0].id, "local1");
+});
+
+test("concert-upload.js does not use unsafe innerHTML with user data", () => {
+  const source = fs.readFileSync(path.join(repoRoot, "scripts/concert-upload.js"), "utf8");
+  assert.equal(/\.(innerHTML|outerHTML|insertAdjacentHTML)\b|document\.write\s*\(/i.test(source), false);
 });

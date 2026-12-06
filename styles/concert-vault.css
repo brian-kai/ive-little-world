@@ -1108,3 +1108,488 @@ body.concert-page .colophon a:focus-visible {
     transform: none !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   7. Concert Upload Studio & Card / Modal Badges & Delete Buttons
+   -------------------------------------------------------------------------- */
+
+.concert-vault__upload-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.65rem;
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border: 1px solid var(--ink-primary);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.concert-vault__upload-cta:hover {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink-primary);
+  transform: translateY(-1px);
+}
+
+.concert-upload {
+  background: var(--paper-alabaster);
+  border-bottom: 1px solid var(--hairline-strong);
+  padding-block: clamp(2rem, 4vw, 3.5rem);
+}
+
+.concert-upload__container {
+  max-width: 1200px;
+}
+
+.concert-upload__header-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--hairline-strong);
+  flex-wrap: wrap;
+}
+
+.concert-upload__header-titles {
+  min-width: 0;
+  flex: 1;
+}
+
+.concert-upload__kicker {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 0.5rem;
+}
+
+.concert-upload__heading {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 3.2vw, 2.4rem);
+  font-weight: 400;
+  color: var(--ink-primary);
+}
+
+.concert-upload__subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--ink-secondary);
+  max-width: 70ch;
+}
+
+.concert-upload__toggle {
+  min-height: 40px;
+  padding: 0.45rem 1.15rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--paper-linen);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.concert-upload__toggle:hover {
+  background: var(--paper-ivory);
+  border-color: var(--gold);
+}
+
+.concert-upload__panel {
+  display: block;
+  transition: opacity 0.25s ease;
+}
+
+.concert-upload__panel[hidden] {
+  display: none !important;
+}
+
+.concert-upload__tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid var(--hairline-strong);
+  padding-bottom: 0.75rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.concert-upload__tab {
+  min-height: 44px;
+  padding: 0.6rem 1.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  background: var(--paper-linen);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.concert-upload__tab:hover {
+  background: var(--paper-ivory);
+  color: var(--ink-primary);
+  border-color: var(--gold);
+}
+
+.concert-upload__tab.is-active,
+.concert-upload__tab[aria-selected="true"] {
+  background: var(--ink-primary);
+  color: var(--paper-ivory);
+  border-color: var(--ink-primary);
+}
+
+.concert-upload__form {
+  background: var(--paper-ivory);
+  border: 1px solid var(--hairline-strong);
+  padding: clamp(1.5rem, 3vw, 2.5rem);
+  box-shadow: var(--shadow-subtle);
+}
+
+.concert-upload__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.concert-upload__source-col,
+.concert-upload__meta-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.concert-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.5rem;
+  border: 2px dashed rgba(207, 177, 127, 0.65);
+  background: var(--paper-alabaster);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.concert-dropzone:hover,
+.concert-dropzone.is-dragover {
+  border-color: var(--gold);
+  background: rgba(207, 177, 127, 0.08);
+  box-shadow: 0 0 0 3px rgba(207, 177, 127, 0.2);
+}
+
+.concert-dropzone:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.concert-dropzone__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.concert-dropzone__icon {
+  color: var(--gold);
+}
+
+.concert-dropzone__label {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--ink-primary);
+}
+
+.concert-dropzone__sub {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+.concert-upload__preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--paper-linen);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 2px;
+}
+
+.concert-upload__preview[hidden] {
+  display: none !important;
+}
+
+.concert-upload__preview-img {
+  width: 110px;
+  height: 62px;
+  object-fit: cover;
+  border: 1px solid var(--hairline);
+  background: var(--ink-primary);
+}
+
+.concert-upload__preview-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--ink-primary);
+}
+
+.concert-upload__preview-info strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.concert-upload__preview-info span {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+}
+
+.concert-upload__clear-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.75rem;
+  background: transparent;
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.concert-upload__clear-btn:hover {
+  background: var(--paper-ivory);
+  color: var(--ink-primary);
+  border-color: var(--gold);
+}
+
+.concert-upload__poster-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.concert-upload__poster-picker input[type="file"] {
+  font-size: 0.78rem;
+  padding: 0.4rem;
+  background: var(--paper-linen);
+  border: 1px solid var(--hairline-strong);
+}
+
+.concert-upload__note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--ink-muted);
+}
+
+.concert-upload__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.concert-upload__field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-primary);
+}
+
+.concert-upload__field input,
+.concert-upload__field select,
+.concert-upload__field textarea {
+  min-height: 44px;
+  padding: 0.65rem 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  background: var(--paper-linen);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink-primary);
+  border-radius: 0;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.concert-upload__field input:focus,
+.concert-upload__field select:focus,
+.concert-upload__field textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(207, 177, 127, 0.25);
+  background: var(--paper-ivory);
+}
+
+.concert-upload__row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.concert-upload__footer {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--hairline-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.concert-upload__status {
+  font-size: 0.85rem;
+  font-weight: 500;
+  min-height: 1.5rem;
+  color: var(--ink-primary);
+}
+
+.concert-upload__status.is-success {
+  color: #2e7d32;
+}
+
+.concert-upload__status.is-error {
+  color: #c62828;
+}
+
+.concert-upload__actions {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* Card badges & delete buttons */
+.concert-card {
+  position: relative;
+}
+
+.concert-card__badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 2;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: 2px;
+  box-shadow: var(--shadow-subtle);
+}
+
+.concert-card__badge--local {
+  background: rgba(46, 125, 50, 0.9);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.concert-card__badge--cloud {
+  background: rgba(26, 35, 126, 0.9);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.concert-card__delete-btn {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(20, 17, 15, 0.85);
+  color: #ff8a80;
+  border: 1px solid rgba(255, 138, 128, 0.4);
+  cursor: pointer;
+  border-radius: 2px;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.concert-card__delete-btn:hover {
+  background: #c62828;
+  color: #fff;
+  border-color: #c62828;
+}
+
+/* Player modal badge & delete btn */
+.concert-player__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.concert-player__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(207, 177, 127, 0.2);
+  color: var(--gold-light);
+  border: 1px solid rgba(207, 177, 127, 0.4);
+}
+
+.concert-player__actions {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(250, 247, 242, 0.1);
+}
+
+.concert-player__delete-btn {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  background: transparent;
+  color: #ff8a80;
+  border: 1px solid rgba(255, 138, 128, 0.5);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.concert-player__delete-btn:hover {
+  background: rgba(198, 40, 40, 0.2);
+  color: #ff5252;
+  border-color: #ff5252;
+}
+
+@media (max-width: 768px) {
+  .concert-upload__grid {
+    grid-template-columns: 1fr;
+  }
+  .concert-upload__row-2 {
+    grid-template-columns: 1fr;
+  }
+}

@@ -33,6 +33,23 @@ const SCHEMA_STATEMENTS = Object.freeze([
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (letter_id, voter_hash)
   )`,
+  `CREATE TABLE IF NOT EXISTS concerts (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    concert_date TEXT NOT NULL,
+    venue TEXT NOT NULL,
+    city TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL,
+    source_type TEXT NOT NULL DEFAULT 'youtube',
+    source_src TEXT NOT NULL,
+    duration TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    setlist JSONB NOT NULL DEFAULT '[]'::jsonb,
+    tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+    owner_hash TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  )`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     rate_key TEXT NOT NULL,
     window_start TIMESTAMPTZ NOT NULL,
@@ -47,6 +64,10 @@ const SCHEMA_STATEMENTS = Object.freeze([
     ON letters (recipient_to, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_letters_author_created
     ON letters (author_hash, created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_concerts_created_at
+    ON concerts (created_at DESC)`,
+  `CREATE INDEX IF NOT EXISTS idx_concerts_owner
+    ON concerts (owner_hash, created_at DESC)`,
   `CREATE INDEX IF NOT EXISTS idx_rate_limits_window_start
     ON rate_limits (window_start)`
 ]);
@@ -541,6 +562,116 @@ function createPostgresStore(options = {}) {
     };
   }
 
+  async function listConcerts({ viewerHash = null } = {}) {
+    await ensureInitialized();
+    const res = await pool.query(
+      `SELECT id, title, subtitle, concert_date, venue, city, category, source_type, source_src, duration, description, setlist, tags, owner_hash, created_at
+       FROM concerts
+       ORDER BY created_at DESC, id DESC`
+    );
+
+    const concerts = res.rows.map((row) => {
+      const canDelete = Boolean(
+        viewerHash && row.owner_hash && row.owner_hash === viewerHash
+      );
+      const youtubeId = row.source_src || "";
+      return {
+        id: row.id,
+        title: row.title,
+        subtitle: row.subtitle || "",
+        date: row.concert_date,
+        venue: row.venue,
+        city: row.city || "",
+        category: row.category,
+        source: {
+          type: row.source_type || "youtube",
+          src: youtubeId,
+          poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+        },
+        duration: row.duration || "",
+        description: row.description || "",
+        setlist: row.setlist || [],
+        tags: row.tags || [],
+        origin: "cloud",
+        canDelete,
+        createdAt: row.created_at
+      };
+    });
+
+    return {
+      total: concerts.length,
+      concerts
+    };
+  }
+
+  async function createConcert({ title, subtitle, date, venue, city, category, youtubeId, duration, description, setlist, tags, ownerHash }) {
+    await ensureInitialized();
+    const id = `c_${crypto.randomBytes(8).toString("hex")}`;
+    const createdAt = new Date().toISOString();
+
+    await pool.query(
+      `INSERT INTO concerts (id, title, subtitle, concert_date, venue, city, category, source_type, source_src, duration, description, setlist, tags, owner_hash, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb, $14, $15::timestamptz)`,
+      [
+        id,
+        title,
+        subtitle || "",
+        date,
+        venue,
+        city || "",
+        category,
+        "youtube",
+        youtubeId,
+        duration || "",
+        description || "",
+        JSON.stringify(setlist || []),
+        JSON.stringify(tags || []),
+        ownerHash || null,
+        createdAt
+      ]
+    );
+
+    return {
+      id,
+      title,
+      subtitle: subtitle || "",
+      date,
+      venue,
+      city: city || "",
+      category,
+      source: {
+        type: "youtube",
+        src: youtubeId,
+        poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+      },
+      duration: duration || "",
+      description: description || "",
+      setlist: setlist || [],
+      tags: tags || [],
+      origin: "cloud",
+      canDelete: Boolean(ownerHash),
+      createdAt
+    };
+  }
+
+  async function deleteConcert({ id, ownerHash }) {
+    await ensureInitialized();
+    const checkRes = await pool.query(
+      `SELECT owner_hash FROM concerts WHERE id = $1`,
+      [id]
+    );
+    if (checkRes.rowCount === 0) {
+      return { ok: false, reason: "NOT_FOUND" };
+    }
+    const row = checkRes.rows[0];
+    if (!ownerHash || row.owner_hash !== ownerHash) {
+      return { ok: false, reason: "FORBIDDEN" };
+    }
+
+    await pool.query(`DELETE FROM concerts WHERE id = $1`, [id]);
+    return { ok: true, id };
+  }
+
   return {
     storageType: "postgres",
     ensureInitialized,
@@ -549,6 +680,9 @@ function createPostgresStore(options = {}) {
     createLetter,
     toggleLike,
     deleteLetter,
+    listConcerts,
+    createConcert,
+    deleteConcert,
     checkRateLimit
   };
 }

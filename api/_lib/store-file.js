@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
-const { RECIPIENTS, RECIPIENT_MAP, SEED_LETTERS, LIMITS } = require("./constants");
+const { RECIPIENT_MAP, SEED_LETTERS, LIMITS } = require("./constants");
 const { createHttpError } = require("./http");
 const { createMemoryRateLimiter } = require("./rate-limit");
 const { formatDisplayDate } = require("./validation");
@@ -19,90 +19,46 @@ function cloneSeedLetters() {
     date: seed.date,
     createdAt: seed.createdAt,
     body: seed.body,
-    authorHash: null,
     hearts: seed.hearts,
+    authorHash: null,
     isSeed: true
   }));
 }
 
 function createEmptyCounts() {
   const counts = { all: 0 };
-  for (const recipient of RECIPIENTS) {
-    counts[recipient.id] = 0;
+  for (const recipientId of Object.keys(RECIPIENT_MAP)) {
+    counts[recipientId] = 0;
   }
   return counts;
 }
 
-function toPublicLetter(letter, likesMap, viewerHash) {
-  const voters = likesMap[letter.id];
-  const likedByMe = Boolean(
-    viewerHash && Array.isArray(voters) && voters.includes(viewerHash)
-  );
-  const canDelete = Boolean(
-    !letter.isSeed &&
-      viewerHash &&
-      letter.authorHash &&
-      letter.authorHash === viewerHash
-  );
-  return {
-    id: letter.id,
-    to: letter.to,
-    toLabel: letter.toLabel,
-    author: letter.author,
-    date: letter.date,
-    createdAt: letter.createdAt,
-    body: letter.body,
-    hearts: Math.max(0, Number(letter.hearts) || 0),
-    likedByMe,
-    canDelete,
-    isSeed: Boolean(letter.isSeed)
-  };
-}
-
-function createFileStore(options = {}) {
-  const filePath =
-    options.filePath ||
-    process.env.ATELIER_DATA_FILE ||
-    (process.env.VERCEL
-      ? "/tmp/atelier-ive-letters.json"
-      : path.join(process.cwd(), ".data", "letters.json"));
-  const getNowMs = typeof options.now === "function" ? options.now : () => Date.now();
-
-  let storageType = options.memoryOnly ? "memory" : "file";
-  let loaded = false;
-  let loadPromise = null;
-  let writeChain = Promise.resolve();
+function createInMemoryStore() {
   let state = {
     letters: cloneSeedLetters(),
-    likes: {}
+    likes: {},
+    concerts: []
   };
-
   const rateLimiter = createMemoryRateLimiter();
+  const getNowMs = () => Date.now();
 
-  function runSerialized(fn) {
-    const next = writeChain.then(fn, fn);
-    writeChain = next.catch(() => {});
-    return next;
-  }
-
-  function normalizeLoadedState(parsed) {
-    const rawLetters = Array.isArray(parsed && parsed.letters) ? parsed.letters : [];
-    const rawLikes =
-      parsed && parsed.likes && typeof parsed.likes === "object" && !Array.isArray(parsed.likes)
-        ? parsed.likes
-        : {};
+  function normalizeLoadedState(rawState) {
+    const rawLetters = Array.isArray(rawState.letters) ? rawState.letters : [];
+    const rawLikes = rawState.likes && typeof rawState.likes === "object" ? rawState.likes : {};
+    const rawConcerts = Array.isArray(rawState.concerts) ? rawState.concerts : [];
 
     const lettersById = new Map();
     for (const item of rawLetters) {
-      if (!item || typeof item !== "object" || typeof item.id !== "string") continue;
-      lettersById.set(item.id, {
-        id: item.id,
-        to: item.to,
+      if (!item || typeof item !== "string" && typeof item !== "object") continue;
+      const id = String(item.id || `ltr_${crypto.randomBytes(6).toString("hex")}`);
+      lettersById.set(id, {
+        id,
+        to: item.to || "all",
         toLabel: item.toLabel || RECIPIENT_MAP[item.to] || "致 IVE 全體",
-        author: item.author,
-        date: item.date,
-        createdAt: item.createdAt,
-        body: item.body,
+        author: item.author || "DIVE",
+        date: item.date || formatDisplayDate(new Date()),
+        createdAt: item.createdAt || new Date().toISOString(),
+        body: item.body || "",
         authorHash: item.authorHash || null,
         hearts: Math.max(0, Number(item.hearts) || 0),
         isSeed: Boolean(item.isSeed)
@@ -124,10 +80,424 @@ function createFileStore(options = {}) {
       }
     }
 
+    const concerts = rawConcerts.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle || "",
+      date: item.date,
+      venue: item.venue,
+      city: item.city || "",
+      category: item.category,
+      source: item.source || { type: "youtube", src: item.youtubeId || "" },
+      duration: item.duration || "",
+      description: item.description || "",
+      setlist: Array.isArray(item.setlist) ? item.setlist : [],
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      ownerHash: item.ownerHash || "",
+      createdAt: item.createdAt || new Date().toISOString()
+    }));
+
     return {
       state: {
         letters: Array.from(lettersById.values()),
-        likes
+        likes,
+        concerts
+      },
+      needsPersist: seedAdded
+    };
+  }
+
+  return {
+    get storageType() {
+      return "memory";
+    },
+    async health() {
+      return { storage: "memory" };
+    },
+    async listLetters({
+      to = "all",
+      sort = "newest",
+      limit = LIMITS.defaultLimit,
+      offset = 0,
+      viewerHash = null
+    } = {}) {
+      const countsByRecipient = createEmptyCounts();
+      countsByRecipient.all = state.letters.length;
+      for (const letter of state.letters) {
+        if (Object.prototype.hasOwnProperty.call(countsByRecipient, letter.to)) {
+          countsByRecipient[letter.to] += 1;
+        }
+      }
+
+      const safeTo =
+        to && to !== "all" && Object.prototype.hasOwnProperty.call(RECIPIENT_MAP, to)
+          ? to
+          : "all";
+      const filtered =
+        safeTo === "all"
+          ? state.letters.slice()
+          : state.letters.filter((item) => item.to === safeTo);
+
+      filtered.sort((a, b) => {
+        const timeA = Date.parse(a.createdAt) || 0;
+        const timeB = Date.parse(b.createdAt) || 0;
+        if (sort === "popular") {
+          const heartDiff = (Number(b.hearts) || 0) - (Number(a.hearts) || 0);
+          if (heartDiff !== 0) return heartDiff;
+          if (timeB !== timeA) return timeB - timeA;
+          return String(b.id).localeCompare(String(a.id));
+        }
+        if (timeB !== timeA) return timeB - timeA;
+        const heartDiff = (Number(b.hearts) || 0) - (Number(a.hearts) || 0);
+        if (heartDiff !== 0) return heartDiff;
+        return String(b.id).localeCompare(String(a.id));
+      });
+
+      const safeOffset = Math.max(
+        0,
+        Number.isFinite(Number(offset)) ? Math.trunc(Number(offset)) : 0
+      );
+      const safeLimit = Math.min(
+        LIMITS.maxLimit,
+        Math.max(
+          1,
+          Number.isFinite(Number(limit)) ? Math.trunc(Number(limit)) : LIMITS.defaultLimit
+        )
+      );
+
+      const paginated = filtered.slice(safeOffset, safeOffset + safeLimit);
+      const total = filtered.length;
+
+      const letters = paginated.map((letter) => {
+        const voters = state.likes[letter.id] || [];
+        const likedByMe = Boolean(viewerHash && voters.includes(viewerHash));
+        const canDelete = Boolean(
+          !letter.isSeed &&
+            viewerHash &&
+            letter.authorHash &&
+            letter.authorHash === viewerHash
+        );
+        return {
+          id: letter.id,
+          to: letter.to,
+          toLabel: letter.toLabel,
+          author: letter.author,
+          date: letter.date,
+          createdAt: letter.createdAt,
+          body: letter.body,
+          hearts: letter.hearts,
+          likedByMe,
+          canDelete,
+          isSeed: letter.isSeed
+        };
+      });
+
+      return {
+        total,
+        hasMore: safeOffset + letters.length < total,
+        countsByRecipient,
+        letters
+      };
+    },
+    async createLetter({ to, toLabel, author, body, authorHash }) {
+      const nowMs = getNowMs();
+      const cutoff = nowMs - LIMITS.duplicateWindowMs;
+      if (authorHash) {
+        const recentDup = state.letters.find(
+          (item) =>
+            !item.isSeed &&
+            item.authorHash === authorHash &&
+            item.body === body &&
+            (Date.parse(item.createdAt) || 0) >= cutoff
+        );
+        if (recentDup) {
+          throw createHttpError(
+            409,
+            "DUPLICATE_LETTER",
+            "請勿短時間內重複發送相同內容的短箋"
+          );
+        }
+      }
+
+      const id = `ltr_${crypto.randomBytes(8).toString("hex")}`;
+      const nowDate = new Date(nowMs);
+      const createdAt = nowDate.toISOString();
+      const date = formatDisplayDate(nowDate);
+      const resolvedToLabel = toLabel || RECIPIENT_MAP[to] || "致 IVE 全體";
+
+      const letter = {
+        id,
+        to,
+        toLabel: resolvedToLabel,
+        author,
+        date,
+        createdAt,
+        body,
+        hearts: 1,
+        authorHash: authorHash || null,
+        isSeed: false
+      };
+
+      state.letters.unshift(letter);
+      if (authorHash) {
+        state.likes[id] = [authorHash];
+      }
+
+      return {
+        id,
+        to,
+        toLabel: resolvedToLabel,
+        author,
+        date,
+        createdAt,
+        body,
+        hearts: 1,
+        likedByMe: Boolean(authorHash),
+        canDelete: Boolean(authorHash),
+        isSeed: false
+      };
+    },
+    async toggleLike({ id, voterHash }) {
+      if (!voterHash) {
+        throw createHttpError(
+          400,
+          "INVALID_TOKEN",
+          "缺少或無效的裝置識別碼，請重新整理頁面"
+        );
+      }
+      const letter = state.letters.find((item) => item.id === id);
+      if (!letter) {
+        throw createHttpError(404, "LETTER_NOT_FOUND", "找不到指定的短箋");
+      }
+
+      const voters = state.likes[id] || [];
+      const idx = voters.indexOf(voterHash);
+      let liked;
+      if (idx !== -1) {
+        voters.splice(idx, 1);
+        letter.hearts = Math.max(0, letter.hearts - 1);
+        liked = false;
+      } else {
+        voters.push(voterHash);
+        letter.hearts += 1;
+        liked = true;
+      }
+      state.likes[id] = voters;
+
+      return {
+        id,
+        liked,
+        hearts: letter.hearts
+      };
+    },
+    async deleteLetter({ id, authorHash }) {
+      const index = state.letters.findIndex((item) => item.id === id);
+      if (index === -1) {
+        throw createHttpError(404, "LETTER_NOT_FOUND", "找不到指定的短箋");
+      }
+      const letter = state.letters[index];
+      if (letter.isSeed) {
+        throw createHttpError(403, "SEED_PROTECTED", "精選紀念短箋無法移除");
+      }
+      if (!authorHash || letter.authorHash !== authorHash) {
+        throw createHttpError(403, "FORBIDDEN", "僅原發表裝置可移除這則短箋");
+      }
+      state.letters.splice(index, 1);
+      delete state.likes[id];
+      return { deletedId: id };
+    },
+    async listConcerts({ viewerHash = null } = {}) {
+      const sorted = state.concerts.slice().sort((a, b) => {
+        const timeA = Date.parse(a.createdAt) || 0;
+        const timeB = Date.parse(b.createdAt) || 0;
+        if (timeB !== timeA) return timeB - timeA;
+        return String(b.id).localeCompare(String(a.id));
+      });
+      const concerts = sorted.map((item) => {
+        const canDelete = Boolean(
+          viewerHash && item.ownerHash && item.ownerHash === viewerHash
+        );
+        const youtubeId = item.source?.src || "";
+        return {
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle || "",
+          date: item.date,
+          venue: item.venue,
+          city: item.city || "",
+          category: item.category,
+          source: {
+            type: "youtube",
+            src: youtubeId,
+            poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+          },
+          duration: item.duration || "",
+          description: item.description || "",
+          setlist: item.setlist || [],
+          tags: item.tags || [],
+          origin: "cloud",
+          canDelete,
+          createdAt: item.createdAt
+        };
+      });
+      return {
+        total: concerts.length,
+        concerts
+      };
+    },
+    async createConcert({ title, subtitle, date, venue, city, category, youtubeId, duration, description, setlist, tags, ownerHash }) {
+      const id = `c_${crypto.randomBytes(8).toString("hex")}`;
+      const createdAt = new Date().toISOString();
+      const concert = {
+        id,
+        title,
+        subtitle: subtitle || "",
+        date,
+        venue,
+        city: city || "",
+        category,
+        source: {
+          type: "youtube",
+          src: youtubeId
+        },
+        duration: duration || "",
+        description: description || "",
+        setlist: Array.isArray(setlist) ? setlist : [],
+        tags: Array.isArray(tags) ? tags : [],
+        ownerHash: ownerHash || "",
+        createdAt
+      };
+      state.concerts.unshift(concert);
+      return {
+        id,
+        title,
+        subtitle: subtitle || "",
+        date,
+        venue,
+        city: city || "",
+        category,
+        source: {
+          type: "youtube",
+          src: youtubeId,
+          poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+        },
+        duration: duration || "",
+        description: description || "",
+        setlist: concert.setlist,
+        tags: concert.tags,
+        origin: "cloud",
+        canDelete: Boolean(ownerHash),
+        createdAt
+      };
+    },
+    async deleteConcert({ id, ownerHash }) {
+      const index = state.concerts.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return { ok: false, reason: "NOT_FOUND" };
+      }
+      const concert = state.concerts[index];
+      if (!ownerHash || concert.ownerHash !== ownerHash) {
+        return { ok: false, reason: "FORBIDDEN" };
+      }
+      state.concerts.splice(index, 1);
+      return { ok: true, id };
+    },
+    async checkRateLimit({ key, limit, windowSec }) {
+      return rateLimiter.check({
+        key,
+        limit,
+        windowSec,
+        nowMs: getNowMs()
+      });
+    }
+  };
+}
+
+function createFileStore(options = {}) {
+  const filePath =
+    options.filePath ||
+    process.env.ATELIER_DATA_FILE ||
+    path.resolve(process.cwd(), ".data", "atelier.json");
+
+  let storageType = options.memoryOnly ? "memory" : "file";
+  let state = {
+    letters: cloneSeedLetters(),
+    likes: {},
+    concerts: []
+  };
+  let loaded = false;
+  let loadPromise = null;
+  let queue = Promise.resolve();
+
+  const rateLimiter = createMemoryRateLimiter();
+  const getNowMs = typeof options.now === "function" ? options.now : () => Date.now();
+
+  function runSerialized(fn) {
+    const next = queue.then(fn, fn);
+    queue = next.catch(() => {});
+    return next;
+  }
+
+  function normalizeLoadedState(rawState) {
+    const rawLetters = Array.isArray(rawState.letters) ? rawState.letters : [];
+    const rawLikes = rawState.likes && typeof rawState.likes === "object" ? rawState.likes : {};
+    const rawConcerts = Array.isArray(rawState.concerts) ? rawState.concerts : [];
+
+    const lettersById = new Map();
+    for (const item of rawLetters) {
+      if (!item || typeof item !== "string" && typeof item !== "object") continue;
+      const id = String(item.id || `ltr_${crypto.randomBytes(6).toString("hex")}`);
+      lettersById.set(id, {
+        id,
+        to: item.to || "all",
+        toLabel: item.toLabel || RECIPIENT_MAP[item.to] || "致 IVE 全體",
+        author: item.author || "DIVE",
+        date: item.date || formatDisplayDate(new Date()),
+        createdAt: item.createdAt || new Date().toISOString(),
+        body: item.body || "",
+        authorHash: item.authorHash || null,
+        hearts: Math.max(0, Number(item.hearts) || 0),
+        isSeed: Boolean(item.isSeed)
+      });
+    }
+
+    let seedAdded = false;
+    for (const seed of cloneSeedLetters()) {
+      if (!lettersById.has(seed.id)) {
+        lettersById.set(seed.id, seed);
+        seedAdded = true;
+      }
+    }
+
+    const likes = {};
+    for (const [letterId, voters] of Object.entries(rawLikes)) {
+      if (Array.isArray(voters)) {
+        likes[letterId] = Array.from(new Set(voters.filter((v) => typeof v === "string")));
+      }
+    }
+
+    const concerts = rawConcerts.map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.subtitle || "",
+      date: item.date,
+      venue: item.venue,
+      city: item.city || "",
+      category: item.category,
+      source: item.source || { type: "youtube", src: item.youtubeId || "" },
+      duration: item.duration || "",
+      description: item.description || "",
+      setlist: Array.isArray(item.setlist) ? item.setlist : [],
+      tags: Array.isArray(item.tags) ? item.tags : [],
+      ownerHash: item.ownerHash || "",
+      createdAt: item.createdAt || new Date().toISOString()
+    }));
+
+    return {
+      state: {
+        letters: Array.from(lettersById.values()),
+        likes,
+        concerts
       },
       needsPersist: seedAdded
     };
@@ -168,10 +538,6 @@ function createFileStore(options = {}) {
     if (!loadPromise) {
       loadPromise = (async () => {
         if (storageType === "memory") {
-          state = {
-            letters: cloneSeedLetters(),
-            likes: {}
-          };
           loaded = true;
           return;
         }
@@ -189,7 +555,8 @@ function createFileStore(options = {}) {
           if (err && err.code === "ENOENT") {
             state = {
               letters: cloneSeedLetters(),
-              likes: {}
+              likes: {},
+              concerts: []
             };
             await persist();
             loaded = true;
@@ -217,65 +584,87 @@ function createFileStore(options = {}) {
     offset = 0,
     viewerHash = null
   } = {}) {
-    await ensureLoaded();
+    return runSerialized(async () => {
+      await ensureLoaded();
 
-    const countsByRecipient = createEmptyCounts();
-    countsByRecipient.all = state.letters.length;
-    for (const letter of state.letters) {
-      if (Object.prototype.hasOwnProperty.call(countsByRecipient, letter.to)) {
-        countsByRecipient[letter.to] += 1;
+      const countsByRecipient = createEmptyCounts();
+      countsByRecipient.all = state.letters.length;
+      for (const letter of state.letters) {
+        if (Object.prototype.hasOwnProperty.call(countsByRecipient, letter.to)) {
+          countsByRecipient[letter.to] += 1;
+        }
       }
-    }
 
-    const safeTo =
-      to && to !== "all" && Object.prototype.hasOwnProperty.call(RECIPIENT_MAP, to)
-        ? to
-        : "all";
-    const filtered =
-      safeTo === "all"
-        ? state.letters.slice()
-        : state.letters.filter((item) => item.to === safeTo);
+      const safeTo =
+        to && to !== "all" && Object.prototype.hasOwnProperty.call(RECIPIENT_MAP, to)
+          ? to
+          : "all";
+      const filtered =
+        safeTo === "all"
+          ? state.letters.slice()
+          : state.letters.filter((item) => item.to === safeTo);
 
-    filtered.sort((a, b) => {
-      const timeA = Date.parse(a.createdAt) || 0;
-      const timeB = Date.parse(b.createdAt) || 0;
-      if (sort === "popular") {
+      filtered.sort((a, b) => {
+        const timeA = Date.parse(a.createdAt) || 0;
+        const timeB = Date.parse(b.createdAt) || 0;
+        if (sort === "popular") {
+          const heartDiff = (Number(b.hearts) || 0) - (Number(a.hearts) || 0);
+          if (heartDiff !== 0) return heartDiff;
+          if (timeB !== timeA) return timeB - timeA;
+          return String(b.id).localeCompare(String(a.id));
+        }
+        if (timeB !== timeA) return timeB - timeA;
         const heartDiff = (Number(b.hearts) || 0) - (Number(a.hearts) || 0);
         if (heartDiff !== 0) return heartDiff;
-        if (timeB !== timeA) return timeB - timeA;
         return String(b.id).localeCompare(String(a.id));
-      }
-      if (timeB !== timeA) return timeB - timeA;
-      const heartDiff = (Number(b.hearts) || 0) - (Number(a.hearts) || 0);
-      if (heartDiff !== 0) return heartDiff;
-      return String(b.id).localeCompare(String(a.id));
+      });
+
+      const safeOffset = Math.max(
+        0,
+        Number.isFinite(Number(offset)) ? Math.trunc(Number(offset)) : 0
+      );
+      const safeLimit = Math.min(
+        LIMITS.maxLimit,
+        Math.max(
+          1,
+          Number.isFinite(Number(limit)) ? Math.trunc(Number(limit)) : LIMITS.defaultLimit
+        )
+      );
+
+      const paginated = filtered.slice(safeOffset, safeOffset + safeLimit);
+      const total = filtered.length;
+
+      const letters = paginated.map((letter) => {
+        const voters = state.likes[letter.id] || [];
+        const likedByMe = Boolean(viewerHash && voters.includes(viewerHash));
+        const canDelete = Boolean(
+          !letter.isSeed &&
+            viewerHash &&
+            letter.authorHash &&
+            letter.authorHash === viewerHash
+        );
+        return {
+          id: letter.id,
+          to: letter.to,
+          toLabel: letter.toLabel,
+          author: letter.author,
+          date: letter.date,
+          createdAt: letter.createdAt,
+          body: letter.body,
+          hearts: letter.hearts,
+          likedByMe,
+          canDelete,
+          isSeed: letter.isSeed
+        };
+      });
+
+      return {
+        total,
+        hasMore: safeOffset + letters.length < total,
+        countsByRecipient,
+        letters
+      };
     });
-
-    const total = filtered.length;
-    const safeOffset = Math.max(
-      0,
-      Number.isFinite(Number(offset)) ? Math.trunc(Number(offset)) : 0
-    );
-    const safeLimit = Math.min(
-      LIMITS.maxLimit,
-      Math.max(
-        1,
-        Number.isFinite(Number(limit)) ? Math.trunc(Number(limit)) : LIMITS.defaultLimit
-      )
-    );
-
-    const sliced = filtered.slice(safeOffset, safeOffset + safeLimit);
-    const letters = sliced.map((letter) =>
-      toPublicLetter(letter, state.likes, viewerHash)
-    );
-    const hasMore = safeOffset + letters.length < total;
-
-    return {
-      total,
-      hasMore,
-      countsByRecipient,
-      letters
-    };
   }
 
   async function createLetter({ to, toLabel, author, body, authorHash }) {
@@ -283,21 +672,22 @@ function createFileStore(options = {}) {
       await ensureLoaded();
 
       const nowMs = getNowMs();
-      const cutoffMs = nowMs - LIMITS.duplicateWindowMs;
-      const duplicate = state.letters.find(
-        (item) =>
-          !item.isSeed &&
-          authorHash &&
-          item.authorHash === authorHash &&
-          item.body === body &&
-          (Date.parse(item.createdAt) || 0) >= cutoffMs
-      );
-      if (duplicate) {
-        throw createHttpError(
-          409,
-          "DUPLICATE_LETTER",
-          "請勿短時間內重複發送相同內容的短箋"
+      const cutoff = nowMs - LIMITS.duplicateWindowMs;
+      if (authorHash) {
+        const recentDup = state.letters.find(
+          (item) =>
+            !item.isSeed &&
+            item.authorHash === authorHash &&
+            item.body === body &&
+            (Date.parse(item.createdAt) || 0) >= cutoff
         );
+        if (recentDup) {
+          throw createHttpError(
+            409,
+            "DUPLICATE_LETTER",
+            "請勿短時間內重複發送相同內容的短箋"
+          );
+        }
       }
 
       const id = `ltr_${crypto.randomBytes(8).toString("hex")}`;
@@ -306,7 +696,7 @@ function createFileStore(options = {}) {
       const date = formatDisplayDate(nowDate);
       const resolvedToLabel = toLabel || RECIPIENT_MAP[to] || "致 IVE 全體";
 
-      const newLetter = {
+      const letter = {
         id,
         to,
         toLabel: resolvedToLabel,
@@ -314,17 +704,30 @@ function createFileStore(options = {}) {
         date,
         createdAt,
         body,
-        authorHash: authorHash || null,
         hearts: 1,
+        authorHash: authorHash || null,
         isSeed: false
       };
 
-      state.letters.unshift(newLetter);
-      state.likes[id] = authorHash ? [authorHash] : [];
-
+      state.letters.unshift(letter);
+      if (authorHash) {
+        state.likes[id] = [authorHash];
+      }
       await persist();
 
-      return toPublicLetter(newLetter, state.likes, authorHash);
+      return {
+        id,
+        to,
+        toLabel: resolvedToLabel,
+        author,
+        date,
+        createdAt,
+        body,
+        hearts: 1,
+        likedByMe: Boolean(authorHash),
+        canDelete: Boolean(authorHash),
+        isSeed: false
+      };
     });
   }
 
@@ -345,7 +748,7 @@ function createFileStore(options = {}) {
         throw createHttpError(404, "LETTER_NOT_FOUND", "找不到指定的短箋");
       }
 
-      const voters = Array.isArray(state.likes[id]) ? state.likes[id].slice() : [];
+      const voters = state.likes[id] || [];
       const existingIndex = voters.indexOf(voterHash);
       let liked;
 
@@ -396,6 +799,117 @@ function createFileStore(options = {}) {
     });
   }
 
+  async function listConcerts({ viewerHash = null } = {}) {
+    return runSerialized(async () => {
+      await ensureLoaded();
+      const sorted = state.concerts.slice().sort((a, b) => {
+        const timeA = Date.parse(a.createdAt) || 0;
+        const timeB = Date.parse(b.createdAt) || 0;
+        if (timeB !== timeA) return timeB - timeA;
+        return String(b.id).localeCompare(String(a.id));
+      });
+      const concerts = sorted.map((item) => {
+        const canDelete = Boolean(
+          viewerHash && item.ownerHash && item.ownerHash === viewerHash
+        );
+        const youtubeId = item.source?.src || "";
+        return {
+          id: item.id,
+          title: item.title,
+          subtitle: item.subtitle || "",
+          date: item.date,
+          venue: item.venue,
+          city: item.city || "",
+          category: item.category,
+          source: {
+            type: "youtube",
+            src: youtubeId,
+            poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+          },
+          duration: item.duration || "",
+          description: item.description || "",
+          setlist: item.setlist || [],
+          tags: item.tags || [],
+          origin: "cloud",
+          canDelete,
+          createdAt: item.createdAt
+        };
+      });
+      return {
+        total: concerts.length,
+        concerts
+      };
+    });
+  }
+
+  async function createConcert({ title, subtitle, date, venue, city, category, youtubeId, duration, description, setlist, tags, ownerHash }) {
+    return runSerialized(async () => {
+      await ensureLoaded();
+      const id = `c_${crypto.randomBytes(8).toString("hex")}`;
+      const createdAt = new Date().toISOString();
+      const concert = {
+        id,
+        title,
+        subtitle: subtitle || "",
+        date,
+        venue,
+        city: city || "",
+        category,
+        source: {
+          type: "youtube",
+          src: youtubeId
+        },
+        duration: duration || "",
+        description: description || "",
+        setlist: Array.isArray(setlist) ? setlist : [],
+        tags: Array.isArray(tags) ? tags : [],
+        ownerHash: ownerHash || "",
+        createdAt
+      };
+      state.concerts.unshift(concert);
+      await persist();
+
+      return {
+        id,
+        title,
+        subtitle: subtitle || "",
+        date,
+        venue,
+        city: city || "",
+        category,
+        source: {
+          type: "youtube",
+          src: youtubeId,
+          poster: `https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`
+        },
+        duration: duration || "",
+        description: description || "",
+        setlist: concert.setlist,
+        tags: concert.tags,
+        origin: "cloud",
+        canDelete: Boolean(ownerHash),
+        createdAt
+      };
+    });
+  }
+
+  async function deleteConcert({ id, ownerHash }) {
+    return runSerialized(async () => {
+      await ensureLoaded();
+      const index = state.concerts.findIndex((item) => item.id === id);
+      if (index === -1) {
+        return { ok: false, reason: "NOT_FOUND" };
+      }
+      const concert = state.concerts[index];
+      if (!ownerHash || concert.ownerHash !== ownerHash) {
+        return { ok: false, reason: "FORBIDDEN" };
+      }
+      state.concerts.splice(index, 1);
+      await persist();
+      return { ok: true, id };
+    });
+  }
+
   async function checkRateLimit({ key, limit, windowSec }) {
     return rateLimiter.check({
       key,
@@ -415,6 +929,9 @@ function createFileStore(options = {}) {
     createLetter,
     toggleLike,
     deleteLetter,
+    listConcerts,
+    createConcert,
+    deleteConcert,
     checkRateLimit
   };
 }

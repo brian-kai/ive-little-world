@@ -139,6 +139,9 @@
             <p class="concert-vault__lede" data-concert-intro-lede>
               從應援棒的光海到安可時的最後一聲合唱——這裡收藏我親自走進場館、親手錄下的每一段 IVE 現場。按下播放，回到那個夜晚。
             </p>
+            <div class="concert-vault__hero-actions" style="margin-top: 1.5rem;">
+              <button type="button" class="btn-primary concert-vault__upload-cta" id="concert-open-upload-btn">＋ 上傳演唱會影片</button>
+            </div>
           </div>
 
           <aside class="concert-vault__ledger" aria-label="放映室典藏說明">
@@ -159,6 +162,164 @@
           </aside>
         </div>
       </header>
+
+      <!-- Concert Upload Studio Section -->
+      <section class="concert-upload" id="concert-upload-section" aria-labelledby="concert-upload-heading">
+        <div class="container concert-upload__container">
+          <div class="concert-upload__header-bar">
+            <div class="concert-upload__header-titles">
+              <span class="kicker concert-upload__kicker">CONCERT UPLOAD STUDIO · 影像上傳室</span>
+              <h2 class="concert-upload__heading" id="concert-upload-heading">上傳我的演唱會錄影與影片</h2>
+              <p class="concert-upload__subtitle">
+                本機 MP4 / WebM / MOV 檔案直接儲存於瀏覽器即時播放；貼上 YouTube 連結可雲端跨裝置同步保存。
+              </p>
+            </div>
+            <button type="button" class="concert-upload__toggle" id="concert-upload-toggle" aria-expanded="true" aria-controls="concert-upload-panel">
+              收合上傳區
+            </button>
+          </div>
+
+          <div class="concert-upload__panel" id="concert-upload-panel">
+            <div class="concert-upload__tabs" role="tablist" aria-label="影片來源模式">
+              <button type="button" class="concert-upload__tab is-active" id="concert-tab-file" role="tab" data-upload-mode="file" aria-selected="true" aria-controls="concert-mode-file">
+                上傳影片檔案（MP4 / WebM / MOV）
+              </button>
+              <button type="button" class="concert-upload__tab" id="concert-tab-youtube" role="tab" data-upload-mode="youtube" aria-selected="false" aria-controls="concert-mode-youtube">
+                貼上 YouTube 連結（雲端跨裝置）
+              </button>
+            </div>
+
+            <form class="concert-upload__form" id="concert-upload-form" novalidate>
+              <div class="concert-upload__grid">
+                <!-- Left Column: Media Source -->
+                <div class="concert-upload__source-col">
+                  <!-- Mode: File -->
+                  <div class="concert-upload__mode-panel" id="concert-mode-file" role="tabpanel" aria-labelledby="concert-tab-file">
+                    <div class="concert-dropzone" id="concert-dropzone" tabindex="0" role="button" aria-label="拖放影片檔案至此或點擊選擇檔案">
+                      <div class="concert-dropzone__content">
+                        <svg class="concert-dropzone__icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                          <polyline points="17 8 12 3 7 8"></polyline>
+                          <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span class="concert-dropzone__label">拖放演唱會影片檔案到此處，或點擊選擇檔案</span>
+                        <span class="concert-dropzone__sub">支援 MP4 / WebM / MOV（最大 500MB）· 自動偵測片長與預覽封面</span>
+                      </div>
+                      <input type="file" id="concert-file-input" class="sr-only" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+                    </div>
+
+                    <div class="concert-upload__preview" id="concert-file-preview" hidden>
+                      <img id="concert-file-preview-img" class="concert-upload__preview-img" alt="影片封面預覽">
+                      <div class="concert-upload__preview-info">
+                        <strong id="concert-file-preview-name"></strong>
+                        <span id="concert-file-preview-meta"></span>
+                      </div>
+                      <button type="button" class="concert-upload__clear-btn" id="concert-file-clear-btn">更換檔案</button>
+                    </div>
+
+                    <label class="concert-upload__poster-picker" for="concert-poster-input">
+                      <span>自訂封面圖片（選填，JPG / PNG / WebP）</span>
+                      <input type="file" id="concert-poster-input" accept="image/jpeg,image/png,image/webp">
+                    </label>
+
+                    <p class="concert-upload__note">
+                      本機影片檔案私密保存在此瀏覽器（IndexedDB，重整不遺失）；若想跨裝置公開分享，請先上傳至 YouTube 再切換「貼上 YouTube 連結」。
+                    </p>
+                  </div>
+
+                  <!-- Mode: YouTube -->
+                  <div class="concert-upload__mode-panel" id="concert-mode-youtube" role="tabpanel" aria-labelledby="concert-tab-youtube" hidden>
+                    <div class="concert-upload__field">
+                      <label for="concert-youtube-input">YouTube 影片網址或 ID *</label>
+                      <input type="url" id="concert-youtube-input" name="youtubeUrl" placeholder="https://www.youtube.com/watch?v=... 或 https://youtu.be/..." autocomplete="off">
+                    </div>
+
+                    <div class="concert-upload__preview" id="concert-yt-preview" hidden>
+                      <img id="concert-yt-preview-img" class="concert-upload__preview-img" alt="YouTube 縮圖預覽">
+                      <div class="concert-upload__preview-info">
+                        <span id="concert-yt-preview-meta"></span>
+                      </div>
+                    </div>
+
+                    <p class="concert-upload__note">
+                      YouTube 連結將同步儲存至雲端資料庫，所有裝置開啟本頁皆可立即觀看（支援公開與不公開影片）。
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Right Column: Metadata Fields -->
+                <div class="concert-upload__meta-col">
+                  <div class="concert-upload__field">
+                    <label for="concert-input-title">影片標題 *</label>
+                    <input type="text" id="concert-input-title" maxlength="120" required placeholder="例：台北小巨蛋安可場 After LIKE 現場直拍">
+                  </div>
+
+                  <div class="concert-upload__field">
+                    <label for="concert-input-subtitle">副標題 / 視角說明</label>
+                    <input type="text" id="concert-input-subtitle" maxlength="160" placeholder="例：特一區前排近距離錄影">
+                  </div>
+
+                  <div class="concert-upload__row-2">
+                    <div class="concert-upload__field">
+                      <label for="concert-input-date">演出日期 *</label>
+                      <input type="date" id="concert-input-date" required>
+                    </div>
+                    <div class="concert-upload__field">
+                      <label for="concert-input-category">演出分類 *</label>
+                      <select id="concert-input-category" required>
+                        <option value="full-show">完整演出 Full Show</option>
+                        <option value="fancam" selected>現場直拍 Fancam</option>
+                        <option value="festival">音樂節舞台 Festival</option>
+                        <option value="vlog">現場紀錄 Vlog</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="concert-upload__row-2">
+                    <div class="concert-upload__field">
+                      <label for="concert-input-venue">演出場館 *</label>
+                      <input type="text" id="concert-input-venue" maxlength="100" required placeholder="例：台北小巨蛋 Taipei Arena">
+                    </div>
+                    <div class="concert-upload__field">
+                      <label for="concert-input-city">城市 / 國家</label>
+                      <input type="text" id="concert-input-city" maxlength="60" placeholder="例：Taipei">
+                    </div>
+                  </div>
+
+                  <div class="concert-upload__row-2">
+                    <div class="concert-upload__field">
+                      <label for="concert-input-duration">影片長度</label>
+                      <input type="text" id="concert-input-duration" maxlength="10" placeholder="自動偵測或輸入 04:30">
+                    </div>
+                    <div class="concert-upload__field">
+                      <label for="concert-input-tags">標籤 Tags</label>
+                      <input type="text" id="concert-input-tags" maxlength="200" placeholder="以逗號分隔，例：台北場, 安可, 前排">
+                    </div>
+                  </div>
+
+                  <div class="concert-upload__field">
+                    <label for="concert-input-setlist">演出曲目 Setlist（每行一首）</label>
+                    <textarea id="concert-input-setlist" rows="3" placeholder="每行一首曲目，例：&#10;I AM&#10;LOVE DIVE&#10;After LIKE"></textarea>
+                  </div>
+
+                  <div class="concert-upload__field">
+                    <label for="concert-input-description">現場心情與回憶說明</label>
+                    <textarea id="concert-input-description" rows="3" maxlength="600" placeholder="寫下當晚的現場氣氛與回憶..."></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div class="concert-upload__footer">
+                <div class="concert-upload__status" id="concert-upload-status" role="status" aria-live="polite"></div>
+                <div class="concert-upload__actions">
+                  <button type="reset" class="btn-outline" id="concert-upload-reset">清除重填</button>
+                  <button type="submit" class="btn-primary" id="concert-upload-submit">發布至演唱會專區</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
 
       <!-- Dark Salon Screening Catalog -->
       <div class="concert-vault__catalog">
@@ -321,7 +482,10 @@
 
         <aside class="concert-player__sidebar">
           <div class="concert-player__sidebar-head">
-            <p class="concert-player__meta" id="concert-player-meta"></p>
+            <div class="concert-player__meta-row">
+              <p class="concert-player__meta" id="concert-player-meta"></p>
+              <span class="concert-player__badge" id="concert-player-badge" hidden></span>
+            </div>
             <h2 class="concert-player__title" id="concert-player-title"></h2>
           </div>
 
@@ -330,6 +494,10 @@
           <div class="concert-player__setlist-wrap">
             <h3 class="concert-player__setlist-label">SETLIST · 收錄曲目</h3>
             <ol class="concert-player__setlist" id="concert-player-setlist"></ol>
+          </div>
+
+          <div class="concert-player__actions">
+            <button type="button" class="concert-player__delete-btn" id="concert-player-delete-btn" hidden>刪除此收藏</button>
           </div>
         </aside>
       </div>
@@ -348,6 +516,7 @@
   </button>
 
   <script src="/scripts/concert-data.js"></script>
+  <script src="/scripts/concert-upload.js"></script>
   <script src="/scripts/concert-vault.js"></script>
   <script src="/scripts/mobile-ux.js"></script>
 </body>
