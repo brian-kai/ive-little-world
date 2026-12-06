@@ -28,8 +28,43 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
   ".json": "application/json; charset=utf-8",
   ".txt": "text/plain; charset=utf-8",
-  ".ico": "image/x-icon"
+  ".ico": "image/x-icon",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".webm": "video/webm",
+  ".vtt": "text/vtt; charset=utf-8"
 };
+
+/**
+ * Parse a single-range `Range: bytes=start-end` header (RFC 7233).
+ * Returns { start, end } (inclusive), "unsatisfiable", or null when the
+ * header is absent / malformed / multi-range (caller then serves 200 full body).
+ */
+export function parseByteRange(header, size) {
+  if (typeof header !== "string" || !Number.isInteger(size) || size < 0) return null;
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (!match) return null;
+  const [, rawStart, rawEnd] = match;
+  if (rawStart === "" && rawEnd === "") return null;
+
+  let start;
+  let end;
+  if (rawStart === "") {
+    const suffix = Number(rawEnd);
+    if (!Number.isSafeInteger(suffix) || suffix === 0) return "unsatisfiable";
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(rawStart);
+    end = rawEnd === "" ? size - 1 : Math.min(Number(rawEnd), size - 1);
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return null;
+    if (rawEnd !== "" && Number(rawEnd) < start) return null;
+  }
+
+  if (size === 0 || start >= size || start > end) return "unsatisfiable";
+  return { start, end };
+}
 
 export const STATIC_SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -123,6 +158,12 @@ function resolveAllowedStaticFile(rawPathname) {
     /^\/members\/[a-z0-9-]+\/?$/i.test(normalized)
   ) {
     normalized = "/member.html";
+  } else if (
+    normalized === "/concerts" ||
+    normalized === "/concerts/" ||
+    normalized === "/concerts.html"
+  ) {
+    normalized = "/concerts.html";
   }
 
   if (normalized.endsWith(".mjs")) {
@@ -132,6 +173,7 @@ function resolveAllowedStaticFile(rawPathname) {
   const isAllowed =
     normalized === "/index.html" ||
     normalized === "/member.html" ||
+    normalized === "/concerts.html" ||
     normalized === "/robots.txt" ||
     normalized.startsWith("/assets/") ||
     normalized.startsWith("/styles/") ||
@@ -298,19 +340,41 @@ export function createAppServer() {
     const ext = path.extname(resolved.filePath).toLowerCase();
     const contentType = MIME_TYPES[ext] || "application/octet-stream";
 
-    res.writeHead(200, {
+    const rangeHeader = req.headers ? req.headers.range : undefined;
+    const range = rangeHeader ? parseByteRange(String(rangeHeader), resolved.size) : null;
+
+    if (range === "unsatisfiable") {
+      sendPlainError(res, 416, "Range Not Satisfiable", {
+        "Content-Range": `bytes */${resolved.size}`,
+        "Accept-Ranges": "bytes"
+      });
+      return;
+    }
+
+    const isPartial = range !== null;
+    const start = isPartial ? range.start : 0;
+    const end = isPartial ? range.end : resolved.size - 1;
+    const contentLength = resolved.size === 0 ? 0 : end - start + 1;
+
+    const headers = {
       "Content-Type": contentType,
-      "Content-Length": String(resolved.size),
+      "Content-Length": String(contentLength),
+      "Accept-Ranges": "bytes",
       "Cache-Control": "no-store",
       ...STATIC_SECURITY_HEADERS
-    });
+    };
+    if (isPartial) {
+      headers["Content-Range"] = `bytes ${start}-${end}/${resolved.size}`;
+    }
 
-    if (method === "HEAD") {
+    res.writeHead(isPartial ? 206 : 200, headers);
+
+    if (method === "HEAD" || contentLength === 0) {
       res.end();
       return;
     }
 
-    const stream = fs.createReadStream(resolved.filePath);
+    const stream = fs.createReadStream(resolved.filePath, { start, end });
     stream.on("error", (err) => {
       console.error("[dev-server] Static file read error:", err);
       if (!res.headersSent) {

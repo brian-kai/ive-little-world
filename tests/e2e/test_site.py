@@ -15,6 +15,11 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
+try:
+    from .concert_vault_e2e import run_concert_vault_suite
+except ImportError:  # pragma: no cover - direct script execution
+    from concert_vault_e2e import run_concert_vault_suite
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME_PATH = "/usr/bin/google-chrome"
 DEV_SERVER_SCRIPT = REPO_ROOT / "scripts" / "dev-server.mjs"
@@ -1404,6 +1409,20 @@ def main() -> int:
             log_pass("Section G /members/yujin 460x613 portrait, #member-letters-security-badge, and mobile 390x844 overflow verified")
 
             settle_lazy_images_and_network(page)
+
+            # ------------------------------------------------------------------
+            # H. 演唱會專區 / Concert Vault (/concerts) E2E
+            # ------------------------------------------------------------------
+            run_concert_vault_suite(
+                browser,
+                origin_url,
+                attach_network_and_error_guards,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+
             browser.close()
 
         assert not page_errors, f"Uncaught page errors: {page_errors}"
