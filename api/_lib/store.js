@@ -1,52 +1,34 @@
 "use strict";
 
 const { createFileStore } = require("./store-file");
-const {
-  createPostgresStore,
-  resolvePostgresEnvConnectionString
-} = require("./store-postgres");
+const { createPostgresStore, resolvePostgresEnvConnectionString } = require("./store-postgres");
 
 let testingStore = null;
 let cachedStore = null;
 let cachedKey = null;
 
 function getStore() {
-  if (testingStore) {
-    return testingStore;
-  }
-
-  const connectionString = resolvePostgresEnvConnectionString(process.env);
+  if (testingStore) return testingStore;
+  const conn = resolvePostgresEnvConnectionString(process.env);
   const filePath = process.env.ATELIER_DATA_FILE || "";
-  const nextKey = connectionString
-    ? `pg:${connectionString}`
-    : `file:${filePath}`;
-
+  const nextKey = conn ? `pg:${conn}` : `file:${filePath}`;
   if (!cachedStore || cachedKey !== nextKey) {
-    if (connectionString) {
-      cachedStore = createPostgresStore({ connectionString });
-    } else {
-      cachedStore = createFileStore(filePath ? { filePath } : {});
-    }
+    cachedStore = conn
+      ? createPostgresStore({ connectionString: conn })
+      : createFileStore(filePath ? { filePath } : {});
     cachedKey = nextKey;
   }
-
   return cachedStore;
 }
 
-function setStoreForTesting(store) {
-  testingStore = store || null;
-}
+const setStoreForTesting = (store) => { testingStore = store || null; };
 
 function resetStore() {
-  testingStore = null;
-  cachedStore = null;
-  cachedKey = null;
+  testingStore = cachedStore = cachedKey = null;
   try {
     delete require.cache[require.resolve("./store-file")];
     delete require.cache[require.resolve("./store-postgres")];
-  } catch {
-    // ignore
-  }
+  } catch {}
 }
 
 module.exports = {

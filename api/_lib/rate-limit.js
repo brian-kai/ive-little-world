@@ -1,61 +1,16 @@
 "use strict";
 
 const DEFAULTS = Object.freeze({
-  post: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_POST_MAX",
-    maxDefault: 6,
-    winEnv: "ATELIER_RATE_LIMIT_POST_WINDOW_SEC",
-    winDefault: 600
-  }),
-  postIp: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_POST_IP_MAX",
-    maxDefault: 12,
-    winEnv: "ATELIER_RATE_LIMIT_POST_IP_WINDOW_SEC",
-    winDefault: 600,
-    parent: "post",
-    minIpDefault: 12
-  }),
-  like: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_LIKE_MAX",
-    maxDefault: 60,
-    winEnv: "ATELIER_RATE_LIMIT_LIKE_WINDOW_SEC",
-    winDefault: 60
-  }),
-  likeIp: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_LIKE_IP_MAX",
-    maxDefault: 90,
-    winEnv: "ATELIER_RATE_LIMIT_LIKE_IP_WINDOW_SEC",
-    winDefault: 60,
-    parent: "like",
-    minIpDefault: 90
-  }),
-  delete: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_DELETE_MAX",
-    maxDefault: 20,
-    winEnv: "ATELIER_RATE_LIMIT_DELETE_WINDOW_SEC",
-    winDefault: 60
-  }),
-  deleteIp: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_DELETE_IP_MAX",
-    maxDefault: 30,
-    winEnv: "ATELIER_RATE_LIMIT_DELETE_IP_WINDOW_SEC",
-    winDefault: 60,
-    parent: "delete",
-    minIpDefault: 30
-  }),
-  read: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_READ_MAX",
-    maxDefault: 120,
-    winEnv: "ATELIER_RATE_LIMIT_READ_WINDOW_SEC",
-    winDefault: 60
-  }),
-  health: Object.freeze({
-    maxEnv: "ATELIER_RATE_LIMIT_HEALTH_MAX",
-    maxDefault: 60,
-    winEnv: "ATELIER_RATE_LIMIT_HEALTH_WINDOW_SEC",
-    winDefault: 60
-  })
+  post: ["ATELIER_RATE_LIMIT_POST_MAX", 6, "ATELIER_RATE_LIMIT_POST_WINDOW_SEC", 600],
+  postIp: ["ATELIER_RATE_LIMIT_POST_IP_MAX", 12, "ATELIER_RATE_LIMIT_POST_IP_WINDOW_SEC", 600, "post", 12],
+  like: ["ATELIER_RATE_LIMIT_LIKE_MAX", 60, "ATELIER_RATE_LIMIT_LIKE_WINDOW_SEC", 60],
+  likeIp: ["ATELIER_RATE_LIMIT_LIKE_IP_MAX", 90, "ATELIER_RATE_LIMIT_LIKE_IP_WINDOW_SEC", 60, "like", 90],
+  delete: ["ATELIER_RATE_LIMIT_DELETE_MAX", 20, "ATELIER_RATE_LIMIT_DELETE_WINDOW_SEC", 60],
+  deleteIp: ["ATELIER_RATE_LIMIT_DELETE_IP_MAX", 30, "ATELIER_RATE_LIMIT_DELETE_IP_WINDOW_SEC", 60, "delete", 30],
+  read: ["ATELIER_RATE_LIMIT_READ_MAX", 120, "ATELIER_RATE_LIMIT_READ_WINDOW_SEC", 60],
+  health: ["ATELIER_RATE_LIMIT_HEALTH_MAX", 60, "ATELIER_RATE_LIMIT_HEALTH_WINDOW_SEC", 60]
 });
+const EMPTY_OPTS = {};
 
 function parsePositiveInt(raw, fallback) {
   if (raw === undefined || raw === null || raw === "") return fallback;
@@ -64,83 +19,115 @@ function parsePositiveInt(raw, fallback) {
 }
 
 function getRateLimitConfig(action) {
-  const spec = DEFAULTS[action] || DEFAULTS.like;
-  if (spec.parent) {
-    const parentConfig = getRateLimitConfig(spec.parent);
-    const maxFallback = Math.max(spec.minIpDefault, parentConfig.limit);
-    const winFallback = parentConfig.windowSec || spec.winDefault;
+  const [maxEnv, maxDef, winEnv, winDef, parent, minIp] = DEFAULTS[action] || DEFAULTS.like;
+  if (parent) {
+    const parentCfg = getRateLimitConfig(parent);
     return {
-      limit: parsePositiveInt(process.env[spec.maxEnv], maxFallback),
-      windowSec: parsePositiveInt(process.env[spec.winEnv], winFallback)
+      limit: parsePositiveInt(process.env[maxEnv], Math.max(minIp, parentCfg.limit)),
+      windowSec: parsePositiveInt(process.env[winEnv], parentCfg.windowSec || winDef)
     };
   }
   return {
-    limit: parsePositiveInt(process.env[spec.maxEnv], spec.maxDefault),
-    windowSec: parsePositiveInt(process.env[spec.winEnv], spec.winDefault)
+    limit: parsePositiveInt(process.env[maxEnv], maxDef),
+    windowSec: parsePositiveInt(process.env[winEnv], winDef)
   };
 }
 
-function createMemoryRateLimiter(options = {}) {
+function createMemoryRateLimiter(options = EMPTY_OPTS) {
   const maxBuckets = parsePositiveInt(options.maxBuckets, 1000);
-  const buckets = new Map();
+  const activeIdx = new Map();
+  const keyArr = new Array(maxBuckets).fill("");
+  const countArr = new Int32Array(maxBuckets);
+  const resetArr = new Float64Array(maxBuckets);
+  const freeSlots = [];
+  const blocked = new Map();
+  let head = 0;
+  let nextAlloc = 0;
+  let activeCount = 0;
+  let minBlockedResetAt = Infinity;
 
-  function prune(now) {
-    for (const [k, bucket] of buckets.entries()) {
-      if (bucket.resetAt <= now) {
-        buckets.delete(k);
-      }
+  function pruneExpiredBlocked(now) {
+    let nextMin = Infinity;
+    for (const [k, b] of blocked.entries()) {
+      if (b.resetAt <= now) blocked.delete(k);
+      else if (b.resetAt < nextMin) nextMin = b.resetAt;
     }
-    while (buckets.size >= maxBuckets) {
-      const oldestKey = buckets.keys().next().value;
-      if (oldestKey === undefined) break;
-      buckets.delete(oldestKey);
-    }
+    minBlockedResetAt = nextMin;
   }
 
-  function check({ key, limit, windowSec, nowMs } = {}) {
-    const now = typeof nowMs === "number" && Number.isFinite(nowMs) ? nowMs : Date.now();
-    const safeLimit = Math.max(1, Number(limit) || 1);
-    const safeWindowSec = Math.max(1, Number(windowSec) || 60);
-    const windowMs = safeWindowSec * 1000;
-    const bucketKey = String(key || "default");
+  function check(opts) {
+    const o = opts || EMPTY_OPTS;
+    const rawNow = o.nowMs;
+    const now = typeof rawNow === "number" && Number.isFinite(rawNow) ? rawNow : Date.now();
+    const safeLimit = Math.max(1, Math.trunc(Number(o.limit) || 1));
+    const safeWin = Math.max(1, Number(o.windowSec) || 60);
+    const rawKey = o.key;
+    const bucketKey = typeof rawKey === "string" && rawKey ? rawKey : String(rawKey || "default");
 
-    let bucket = buckets.get(bucketKey);
-    if (!bucket || now >= bucket.resetAt) {
-      if (!bucket && buckets.size >= maxBuckets) {
-        prune(now);
+    if (blocked.size > 0) {
+      const b = blocked.get(bucketKey);
+      if (b) {
+        if (now >= b.resetAt) {
+          blocked.delete(bucketKey);
+        } else if (b.count >= safeLimit) {
+          return { allowed: false, remaining: 0, resetAt: b.resetAt, retryAfterSec: Math.max(1, Math.ceil((b.resetAt - now) / 1000)) };
+        } else {
+          b.count += 1;
+          return { allowed: true, remaining: safeLimit - b.count, resetAt: b.resetAt, retryAfterSec: 0 };
+        }
       }
-      bucket = {
-        count: 0,
-        resetAt: now + windowMs
-      };
-      buckets.set(bucketKey, bucket);
     }
 
-    if (bucket.count >= safeLimit) {
-      return {
-        allowed: false,
-        remaining: 0,
-        resetAt: bucket.resetAt,
-        retryAfterSec: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))
-      };
+    let slot = activeIdx.get(bucketKey);
+    if (slot === undefined) {
+      if (blocked.size > 0 && activeCount + blocked.size >= maxBuckets && now >= minBlockedResetAt) {
+        pruneExpiredBlocked(now);
+      }
+      if (nextAlloc < maxBuckets && activeCount + blocked.size < maxBuckets) {
+        slot = nextAlloc++;
+        activeCount += 1;
+      } else if (freeSlots.length > 0 && activeCount + blocked.size < maxBuckets) {
+        slot = freeSlots.pop();
+        activeCount += 1;
+      } else if (activeCount > 0) {
+        if (blocked.size > 0) {
+          while (keyArr[head] === "") {
+            if (++head === maxBuckets) head = 0;
+          }
+        }
+        slot = head;
+        if (++head === maxBuckets) head = 0;
+        activeIdx.delete(keyArr[slot]);
+      } else {
+        const oldest = blocked.keys().next().value;
+        if (oldest !== undefined) blocked.delete(oldest);
+        slot = freeSlots.length > 0 ? freeSlots.pop() : 0;
+        activeCount += 1;
+      }
+      keyArr[slot] = bucketKey;
+      activeIdx.set(bucketKey, slot);
+      countArr[slot] = 0;
+      resetArr[slot] = now + safeWin * 1000;
+    } else if (now >= resetArr[slot]) {
+      countArr[slot] = 0;
+      resetArr[slot] = now + safeWin * 1000;
     }
 
-    bucket.count += 1;
-    return {
-      allowed: true,
-      remaining: Math.max(0, safeLimit - bucket.count),
-      resetAt: bucket.resetAt,
-      retryAfterSec: 0
-    };
+    const nextCount = (countArr[slot] += 1);
+    const resetAt = resetArr[slot];
+    const remaining = Math.max(0, safeLimit - nextCount);
+    if (remaining === 0) {
+      activeIdx.delete(bucketKey);
+      keyArr[slot] = "";
+      freeSlots.push(slot);
+      activeCount -= 1;
+      blocked.set(bucketKey, { count: nextCount, resetAt });
+      if (resetAt < minBlockedResetAt) minBlockedResetAt = resetAt;
+    }
+    return { allowed: true, remaining, resetAt, retryAfterSec: 0 };
   }
 
-  return {
-    check,
-    _size: () => buckets.size
-  };
+  return { check, _size: () => activeCount + blocked.size };
 }
 
-module.exports = {
-  getRateLimitConfig,
-  createMemoryRateLimiter
-};
+module.exports = { getRateLimitConfig, createMemoryRateLimiter };
