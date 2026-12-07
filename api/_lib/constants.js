@@ -11,11 +11,9 @@ const RECIPIENTS = Object.freeze([
 ]);
 
 const RECIPIENT_MAP = Object.freeze(
-  RECIPIENTS.reduce((acc, item) => {
-    acc[item.id] = item.toLabel;
-    return acc;
-  }, {})
+  RECIPIENTS.reduce((acc, item) => ((acc[item.id] = item.toLabel), acc), {})
 );
+const RECIPIENT_KEYS = Object.keys(RECIPIENT_MAP);
 
 const SEED_LETTERS = Object.freeze([
   Object.freeze({
@@ -76,6 +74,58 @@ const LIMITS = Object.freeze({
 
 const DEVICE_TOKEN_REGEX = /^[A-Za-z0-9_-]{16,128}$/;
 const DEFAULT_AUTHOR = "匿名 DIVE";
+const RECIPIENT_SET = new Set(RECIPIENT_KEYS);
+
+function hasRecipient(id) {
+  return typeof id === "string" && RECIPIENT_SET.has(id);
+}
+
+function createEmptyCounts() {
+  const counts = { all: 0 };
+  for (let i = 0; i < RECIPIENT_KEYS.length; i += 1) counts[RECIPIENT_KEYS[i]] = 0;
+  return counts;
+}
+
+function formatLetterView(letter, likedByMe, viewerHash, createdIso) {
+  return {
+    id: letter.id,
+    to: letter.to,
+    toLabel: letter.toLabel,
+    author: letter.author,
+    date: letter.date,
+    createdAt: createdIso || letter.createdAt,
+    body: letter.body,
+    hearts: Math.max(0, Number(letter.hearts) || 0),
+    likedByMe: Boolean(likedByMe),
+    canDelete: Boolean(!letter.isSeed && viewerHash && letter.authorHash && letter.authorHash === viewerHash),
+    isSeed: Boolean(letter.isSeed)
+  };
+}
+
+function formatConcertView(item, canDelete) {
+  const src = (item.source && item.source.src) || item.source_src || item.youtubeId || "";
+  return {
+    id: item.id,
+    title: item.title,
+    subtitle: item.subtitle || "",
+    date: item.date || item.concert_date,
+    venue: item.venue,
+    city: item.city || "",
+    category: item.category,
+    source: {
+      type: (item.source && item.source.type) || item.source_type || "youtube",
+      src,
+      poster: `https://i.ytimg.com/vi/${src}/hqdefault.jpg`
+    },
+    duration: item.duration || "",
+    description: item.description || "",
+    setlist: item.setlist || [],
+    tags: item.tags || [],
+    origin: "cloud",
+    canDelete: Boolean(canDelete),
+    createdAt: item.createdAt || item.created_at
+  };
+}
 
 module.exports = {
   RECIPIENTS,
@@ -83,5 +133,9 @@ module.exports = {
   SEED_LETTERS,
   LIMITS,
   DEVICE_TOKEN_REGEX,
-  DEFAULT_AUTHOR
+  DEFAULT_AUTHOR,
+  hasRecipient,
+  createEmptyCounts,
+  formatLetterView,
+  formatConcertView
 };

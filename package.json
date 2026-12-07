@@ -7,8 +7,10 @@
     "dev": "node scripts/dev-server.mjs",
     "build": "node scripts/verify-build.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
+    "verify:formal": "node tests/formal/verify-invariants.mjs",
     "test:e2e": "python3 tests/e2e/test_site.py",
-    "test": "npm run build && npm run test:unit && npm run test:e2e"
+    "bench": "node scripts/benchmark.mjs",
+    "test": "npm run build && npm run test:unit && npm run verify:formal && npm run test:e2e"
   },
   "dependencies": {
     "pg": "^8.23.1"
