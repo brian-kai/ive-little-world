@@ -161,6 +161,78 @@ html.motion-ok [data-motion-hero] .member-portrait__img {
 
 /* ===== [cards] Grids, Cards & Interactions — owner: Cards agent ========= */
 
+/* Entering grid items: legacy transform transitions must not smooth (and
+   delay) the Anime.js entrance frames. Only while pending / entering. */
+html.motion-ok :is(.muse-card, .stage-card, .concert-card, .member-stage-card, a.member-adjacent-card)[data-motion-enter=""] {
+  transition: none;
+}
+
+/* Fine pointers: Anime.js springs own the hover lift / press transform of
+   these elements, so their legacy hover transforms and transform
+   transitions step aside (colors, borders and shadows keep easing).
+   Touch devices keep the legacy CSS unchanged. */
+@media (hover: hover) and (pointer: fine) {
+  html.motion-ok .muse-card,
+  html.motion-ok .stage-card,
+  html.motion-ok .concert-card,
+  html.motion-ok .member-stage-card {
+    transition: border-color var(--transition-fast), box-shadow var(--transition-slow);
+  }
+
+  html.motion-ok a.member-adjacent-card {
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+  }
+
+  html.motion-ok .btn-primary,
+  html.motion-ok .stage-vault-teaser__btn {
+    transition: background var(--transition-fast), color var(--transition-fast);
+  }
+
+  html.motion-ok .btn-outline {
+    transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  html.motion-ok .stage-card__open-btn {
+    transition: color var(--transition-fast);
+  }
+
+  html.motion-ok button#member-bias-btn,
+  html.motion-ok a#member-write-letter-cta,
+  html.motion-ok button#member-chord-btn,
+  html.motion-ok button#member-next-quote-btn {
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  html.motion-ok button#member-letter-submit {
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
+  }
+
+  html.motion-ok .muse-card:hover,
+  html.motion-ok .stage-card:hover,
+  html.motion-ok .concert-card:hover,
+  html.motion-ok .member-stage-card:hover,
+  html.motion-ok a.member-adjacent-card:hover,
+  html.motion-ok .btn-primary:hover,
+  html.motion-ok .btn-outline:hover,
+  html.motion-ok .stage-vault-teaser__btn:hover,
+  html.motion-ok button#member-bias-btn:hover,
+  html.motion-ok a#member-write-letter-cta:hover,
+  html.motion-ok button#member-chord-btn:hover,
+  html.motion-ok button#member-next-quote-btn:hover,
+  html.motion-ok button#member-letter-submit:hover {
+    transform: none;
+  }
+
+  /* Draggable DIVE pass sticker (attribute set by the cards module). */
+  html.motion-ok .dive-pass[data-motion-drag] {
+    cursor: grab;
+  }
+
+  html.motion-ok .dive-pass[data-motion-drag="grabbing"] {
+    cursor: grabbing;
+  }
+}
+
 /* ===== [/cards] ========================================================= */
 
 
