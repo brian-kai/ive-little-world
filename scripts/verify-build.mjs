@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -183,6 +184,72 @@ const apiFiles = collectJs(path.join(ROOT, "api"));
 if (!apiFiles.length) addError("No backend API files found under api/");
 else for (const full of apiFiles) checkSyntax(full, path.relative(ROOT, full), true);
 
+// ---- Anime.js motion layer (native ES modules under scripts/motion) ----------
+const MOTION_DIR = path.join(ROOT, "scripts", "motion");
+const VENDOR_JS = path.join(MOTION_DIR, "vendor", "anime.esm.min.js");
+const VENDOR_IMPORT_RE = /import\s*\{([^}]*)\}\s*from\s*["']((?:\.\.?\/)+(?:[\w-]+\/)*vendor\/anime\.esm\.min\.js)["']/g;
+const RELATIVE_IMPORT_RE = /(?:import|export)\s+(?:[^"';]*?\s+from\s+)?["'](\.{1,2}\/[^"']+)["']/g;
+const VENDOR_MAX_BYTES = 120 * 1024;
+let motionModuleCount = 0;
+const motionSummary = [];
+
+const pinnedAnime = (() => { try { return JSON.parse(readText(path.join(ROOT, "package.json"))).dependencies?.animejs; } catch { return undefined; } })();
+if (!pinnedAnime || !/^\d+\.\d+\.\d+$/.test(pinnedAnime)) addError(`package.json must pin an exact animejs version (found "${pinnedAnime}")`);
+
+try {
+  const pkg = JSON.parse(readText(path.join(MOTION_DIR, "package.json")));
+  if (pkg.type !== "module") addError('scripts/motion/package.json must declare "type": "module"');
+} catch (err) { addError(`Missing or invalid scripts/motion/package.json: ${err.message}`); }
+
+const vendorExports = new Set();
+if (!isFile(VENDOR_JS)) addError("Missing Anime.js vendor bundle: scripts/motion/vendor/anime.esm.min.js (run `npm run vendor:anime`)");
+else {
+  const vendorText = readText(VENDOR_JS);
+  const header = vendorText.slice(0, 200).match(/Anime\.js v(\d+\.\d+\.\d+)/);
+  if (!header) addError("Anime.js vendor bundle is missing its version banner");
+  else if (pinnedAnime && header[1] !== pinnedAnime) addError(`Anime.js vendor bundle is v${header[1]} but package.json pins animejs@${pinnedAnime} (run \`npm run vendor:anime\`)`);
+  const exportBlock = vendorText.match(/export\s*\{([^}]*)\}\s*;?\s*$/);
+  if (!exportBlock) addError("Anime.js vendor bundle has no trailing ESM export list");
+  else for (const spec of exportBlock[1].split(",")) { const name = spec.trim().split(/\s+as\s+/).pop(); if (name) vendorExports.add(name); }
+  const size = fs.statSync(VENDOR_JS).size;
+  if (size > VENDOR_MAX_BYTES) addError(`Anime.js vendor bundle is ${size} bytes (> ${VENDOR_MAX_BYTES}); keep it tree-shaken`);
+  motionSummary.push(`vendor v${header?.[1] ?? "?"} ${Math.round(size / 1024)}KB/${vendorExports.size} exports`);
+}
+
+for (const full of collectJs(MOTION_DIR)) {
+  const rel = path.relative(ROOT, full);
+  const check = spawnSync(process.execPath, ["--check", full], { encoding: "utf8" });
+  if (check.status !== 0) addError(`ES module syntax check failed for ${rel}: ${(check.stderr || check.stdout).trim().split("\n").slice(0, 4).join(" | ")}`);
+  if (full === VENDOR_JS) continue;
+  motionModuleCount += 1;
+  const code = readText(full);
+  for (const m of code.matchAll(VENDOR_IMPORT_RE)) {
+    for (const spec of m[1].split(",")) {
+      const name = spec.trim().split(/\s+as\s+/)[0].trim();
+      if (name && vendorExports.size && !vendorExports.has(name)) addError(`${rel} imports "${name}" which is not in the Anime.js vendor bundle (add it to ANIME_EXPORTS in scripts/build-anime-vendor.mjs)`);
+    }
+  }
+  for (const m of code.matchAll(RELATIVE_IMPORT_RE)) {
+    const target = path.resolve(path.dirname(full), m[1]);
+    if (!target.startsWith(MOTION_DIR + path.sep) || !isFile(target)) addError(`${rel} imports missing or out-of-tree module "${m[1]}"`);
+  }
+}
+if (!isFile(path.join(MOTION_DIR, "index.js"))) addError("Missing motion entry module scripts/motion/index.js");
+
+for (const page of ["index.html", "member.html", "concerts.html"]) {
+  const abs = path.join(ROOT, page);
+  if (!isFile(abs)) continue;
+  const html = readText(abs).replace(/<!--[\s\S]*?-->/g, "");
+  const head = html.split(/<\/head>/i)[0] || "";
+  const preflightAt = head.search(/<script\s+src="[^"]*scripts\/motion-preflight\.js"\s*><\/script>/);
+  const firstCssAt = head.search(/<link\s+rel="stylesheet"/);
+  if (preflightAt === -1) addError(`${page} must load scripts/motion-preflight.js in <head>`);
+  else if (firstCssAt !== -1 && preflightAt > firstCssAt) addError(`${page} must load scripts/motion-preflight.js before its stylesheets`);
+  if (!/<link\s+rel="stylesheet"\s+href="[^"]*styles\/motion\.css"/.test(head)) addError(`${page} must link styles/motion.css in <head>`);
+  if (!/<script\s+type="module"\s+src="[^"]*scripts\/motion\/index\.js"\s*><\/script>/.test(html)) addError(`${page} must load scripts/motion/index.js as a module script`);
+}
+motionSummary.push(`${motionModuleCount} motion modules`);
+
 const constPath = path.join(ROOT, "api/_lib/constants.js");
 if (!isFile(constPath)) addError("Missing backend constants file: api/_lib/constants.js");
 else if (atelierData) {
@@ -226,4 +293,4 @@ if (errors.length > 0) {
   errors.forEach((e) => console.error(`  - ${e}`));
   process.exit(1);
 }
-console.log(`Build verification PASSED: ${scriptFiles.length} scripts, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, HTML IDs (${htmlIdSummary.join(", ")}), ${cssFiles.length} CSS files, vercel.json, robots.txt, and all data cross-references verified.`);
+console.log(`Build verification PASSED: ${scriptFiles.length} scripts, ${motionSummary.join(", ")}, ${apiFiles.length} api files, ${checkedRefs.size} HTML asset refs, HTML IDs (${htmlIdSummary.join(", ")}), ${cssFiles.length} CSS files, vercel.json, robots.txt, and all data cross-references verified.`);

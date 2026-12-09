@@ -1,0 +1,6 @@
+{
+  "name": "atelier-ive-motion",
+  "private": true,
+  "type": "module",
+  "description": "Native ES modules for the ATELIER IVE Anime.js motion layer (served as-is; no bundler)."
+}

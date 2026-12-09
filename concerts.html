@@ -38,10 +38,13 @@
     type="font/woff2"
     crossorigin
   />
+  <script src="/scripts/motion-preflight.js"></script>
   <link rel="stylesheet" href="/styles/fonts.css" />
   <link rel="stylesheet" href="/styles/main.css" />
   <link rel="stylesheet" href="/styles/mobile-ux.css" />
   <link rel="stylesheet" href="/styles/concert-vault.css" />
+  <link rel="stylesheet" href="/styles/motion.css" />
+  <link rel="modulepreload" href="/scripts/motion/vendor/anime.esm.min.js" />
 </head>
 <body class="concert-page">
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -519,5 +522,6 @@
   <script src="/scripts/concert-upload.js"></script>
   <script src="/scripts/concert-vault.js"></script>
   <script src="/scripts/mobile-ux.js"></script>
+  <script type="module" src="/scripts/motion/index.js"></script>
 </body>
 </html>

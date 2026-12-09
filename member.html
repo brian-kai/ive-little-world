@@ -38,10 +38,13 @@
     type="font/woff2"
     crossorigin
   />
+  <script src="/scripts/motion-preflight.js"></script>
   <link rel="stylesheet" href="/styles/fonts.css" />
   <link rel="stylesheet" href="/styles/main.css" />
   <link rel="stylesheet" href="/styles/member-page.css" />
   <link rel="stylesheet" href="/styles/mobile-ux.css" />
+  <link rel="stylesheet" href="/styles/motion.css" />
+  <link rel="modulepreload" href="/scripts/motion/vendor/anime.esm.min.js" />
 </head>
 <body class="member-page" data-member-id="yujin">
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -393,5 +396,6 @@
   <script src="/scripts/member-profiles-data.js"></script>
   <script src="/scripts/shared.js"></script>
   <script src="/scripts/member-page.js"></script>
+  <script type="module" src="/scripts/motion/index.js"></script>
 </body>
 </html>

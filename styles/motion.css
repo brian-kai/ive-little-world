@@ -1,0 +1,54 @@
+/* ==========================================================================
+   ATELIER IVE — Motion layer styles (Anime.js v5)
+   --------------------------------------------------------------------------
+   Contract:
+   - Every rule that hides content or neutralizes a legacy CSS transition MUST
+     be scoped under `html.motion-ok`. Removing that class (reduced motion,
+     preflight failsafe, circuit breaker) restores the static site instantly.
+   - Only GPU-friendly properties are animated: transform, opacity and SVG
+     stroke-dashoffset. No layout-affecting properties.
+   - Each parallel owner edits ONLY between its own [section] markers.
+   ========================================================================== */
+
+/* ---- 0. Core: pending / settle protocol (owner: core) ------------------- */
+html.motion-ok [data-motion-enter]:not([data-motion-enter="done"]) {
+  opacity: 0;
+}
+
+/* Safety nets: never leave pending content hidden outside motion-ok. */
+html.motion-off [data-motion-enter],
+html.motion-failsafe [data-motion-enter],
+html.motion-reduce [data-motion-enter] {
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html [data-motion-enter] {
+    opacity: 1 !important;
+  }
+}
+
+
+/* ===== [hero] Hero & Timeline — owner: Hero & Timeline agent ============ */
+
+/* ===== [/hero] ========================================================== */
+
+
+/* ===== [cards] Grids, Cards & Interactions — owner: Cards agent ========= */
+
+/* ===== [/cards] ========================================================= */
+
+
+/* ===== [scroll] Scroll reveals & parallax — owner: Scroll & Overlays agent */
+
+/* ===== [/scroll] ======================================================== */
+
+
+/* ===== [overlays] Overlays & panels — owner: Scroll & Overlays agent ==== */
+
+/* ===== [/overlays] ====================================================== */
+
+
+/* ===== [guards] Perf & Guardrails — owner: Perf & Guardrails agent ====== */
+
+/* ===== [/guards] ======================================================== */

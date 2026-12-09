@@ -97,6 +97,10 @@ function buildQueryObject(searchParams, extra = {}) {
 
 const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return null; } };
 
+// Native ES modules of the Anime.js motion layer (scripts/motion/*.js and its vendor bundle).
+// package.json, .d.ts and .mjs files under scripts/ stay private.
+const MOTION_MODULE_RE = /^\/scripts\/motion\/(?:vendor\/)?[a-z0-9][a-z0-9.-]*\.js$/;
+
 function resolveAllowedStaticFile(rawPathname) {
   if (!rawPathname || rawPathname.includes("\\") || rawPathname.includes("\0")) return null;
   const decoded = safeDecode(rawPathname);
@@ -109,7 +113,7 @@ function resolveAllowedStaticFile(rawPathname) {
   else if (norm === "/concerts" || norm === "/concerts/" || norm === "/concerts.html") norm = "/concerts.html";
   if (norm.endsWith(".mjs")) return null;
 
-  const allowed = norm === "/index.html" || norm === "/member.html" || norm === "/concerts.html" || norm === "/robots.txt" || norm.startsWith("/assets/") || norm.startsWith("/styles/") || /^\/scripts\/[^/]+\.js$/.test(norm);
+  const allowed = norm === "/index.html" || norm === "/member.html" || norm === "/concerts.html" || norm === "/robots.txt" || norm.startsWith("/assets/") || norm.startsWith("/styles/") || /^\/scripts\/[^/]+\.js$/.test(norm) || MOTION_MODULE_RE.test(norm);
   if (!allowed) return null;
 
   const abs = path.resolve(ROOT, "." + norm);
