@@ -15,8 +15,8 @@ import {
 } from "../../scripts/motion/tokens.js";
 import {
   ANIME_VERSION, ENTER_ATTR, ENTER_DONE, HTML_CLASS, MEDIA_QUERIES,
-  completeRunningAnimations, defineMotionModule, detectPage, isEngineIdle, markPending,
-  pendingElements, prefersReducedMotion, settle, toElements, whenIdle
+  completeRunningAnimations, defineMotionModule, detectPage, domContentLoadedFired, isEngineIdle,
+  markPending, pendingElements, prefersReducedMotion, settle, toElements, whenIdle
 } from "../../scripts/motion/core.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -180,6 +180,18 @@ test("detectPage identifies home, member and concerts pages", () => {
   assert.equal(detectPage(doc({ bodyClass: ["concert-page"] })), "concerts");
   assert.equal(detectPage(doc()), "unknown");
   assert.equal(detectPage(null), "unknown");
+});
+
+test("domContentLoadedFired waits for DOMContentLoaded even while readyState is interactive", () => {
+  const winWith = (dclStart) => ({ performance: { getEntriesByType: (type) => (type === "navigation" ? [{ domContentLoadedEventStart: dclStart }] : []) } });
+  // Module scripts run after parsing (readyState "interactive") but before DOMContentLoaded.
+  assert.equal(domContentLoadedFired({ readyState: "interactive" }, winWith(0)), false);
+  assert.equal(domContentLoadedFired({ readyState: "interactive" }, winWith(412.5)), true);
+  assert.equal(domContentLoadedFired({ readyState: "loading" }, winWith(412.5)), false);
+  assert.equal(domContentLoadedFired({ readyState: "complete" }, {}), true);
+  // Without navigation timing an interactive document is treated as "not yet" (load fallback boots it).
+  assert.equal(domContentLoadedFired({ readyState: "interactive" }, {}), false);
+  assert.equal(domContentLoadedFired({ readyState: "interactive" }, { performance: {} }), false);
 });
 
 test("markPending/settle implement the pending → done protocol and clear motion styles only", () => {

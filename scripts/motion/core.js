@@ -523,8 +523,10 @@ function exposeDebugApi(modules, doc, win) {
 
 /**
  * Boot every motion module once the page's own scripts have rendered.
- * Classic scripts register their DOMContentLoaded handlers first, so the
- * motion layer always enhances fully rendered markup.
+ * This module script executes before DOMContentLoaded, while the classic
+ * scripts have already registered their DOMContentLoaded renderers; listening
+ * for that event here therefore always runs after them, so the motion layer
+ * enhances fully rendered markup.
  * @param {MotionModule[]} modules
  * @param {{ doc?: Document, win?: Window }} [env]
  */
@@ -541,6 +543,34 @@ export function bootMotion(modules, env = {}) {
       doc.documentElement.classList.add(HTML_CLASS.ready);
     }
   };
-  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start, { once: true });
-  else start();
+  if (domContentLoadedFired(doc, win)) {
+    start();
+    return;
+  }
+  let started = false;
+  const startOnce = () => {
+    if (started) return;
+    started = true;
+    start();
+  };
+  doc.addEventListener("DOMContentLoaded", startOnce, { once: true });
+  // Fallback for engines without navigation timing that already fired DOMContentLoaded.
+  win.addEventListener("load", startOnce, { once: true });
+}
+
+/**
+ * Whether DOMContentLoaded has already been dispatched. readyState alone can't
+ * tell: module scripts run with readyState "interactive" but BEFORE
+ * DOMContentLoaded (HTML spec: deferred and module scripts execute between the
+ * end of parsing and that event), i.e. before the legacy renderers.
+ * @param {Pick<Document, "readyState">} doc
+ * @param {{ performance?: { getEntriesByType?: (type: string) => PerformanceEntryList } }} win
+ * @returns {boolean}
+ */
+export function domContentLoadedFired(doc, win) {
+  if (doc.readyState === "complete") return true;
+  if (doc.readyState === "loading") return false;
+  const entries = win.performance?.getEntriesByType?.("navigation");
+  const nav = /** @type {PerformanceNavigationTiming | undefined} */ (entries?.[0]);
+  return Boolean(nav && nav.domContentLoadedEventStart > 0);
 }
