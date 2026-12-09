@@ -20,6 +20,11 @@ try:
 except ImportError:  # pragma: no cover - direct script execution
     from concert_vault_e2e import run_concert_vault_suite
 
+try:
+    from .motion_e2e import run_motion_suite
+except ImportError:  # pragma: no cover - direct script execution
+    from motion_e2e import run_motion_suite
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME_PATH = "/usr/bin/google-chrome"
 DEV_SERVER_SCRIPT = REPO_ROOT / "scripts" / "dev-server.mjs"
@@ -1450,6 +1455,19 @@ def main() -> int:
             # H. 演唱會專區 / Concert Vault (/concerts) E2E
             # ------------------------------------------------------------------
             run_concert_vault_suite(
+                browser,
+                origin_url,
+                attach_network_and_error_guards,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+
+            # ------------------------------------------------------------------
+            # I. Motion layer (Anime.js) guardrails E2E
+            # ------------------------------------------------------------------
+            run_motion_suite(
                 browser,
                 origin_url,
                 attach_network_and_error_guards,
