@@ -237,11 +237,70 @@ html.motion-ok :is(.muse-card, .stage-card, .concert-card, .member-stage-card, a
 
 
 /* ===== [scroll] Scroll reveals & parallax — owner: Scroll & Overlays agent */
+/* Legacy `.reveal`: Anime.js drives opacity/transform once an element is
+   marked, so the 780ms CSS transition and the 20px offset step aside, and a
+   settled element stays visible whether or not `.is-visible` was added. */
+html.motion-ok .reveal[data-motion-enter] {
+  transform: none;
+  transition: none;
+}
+
+html.motion-ok .reveal[data-motion-enter="done"] {
+  opacity: 1;
+}
+
+/* Static section headers/toolbars revealed on scroll: hidden only until the
+   core boots (then the pending protocol takes over) — prevents a flash. */
+html.motion-ok:not(.motion-ready) :is(#member-story, #member-music, #member-minive, #member-letters) .section-header > *,
+html.motion-ok:not(.motion-ready) #member-music > .container > h3.kicker,
+html.motion-ok:not(.motion-ready) #concert-upload-section .concert-upload__header-bar > *,
+html.motion-ok:not(.motion-ready) .concert-vault__catalog .concert-toolbar > * {
+  opacity: 0;
+}
+
+/* Timeline progress hairline (decorative, injected by scripts/motion/scroll.js). */
+html.motion-ok #chronicle-list,
+html.motion-ok #member-milestones-list {
+  position: relative;
+}
+
+html.motion-ok .motion-timeline-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--gutter) * -0.5);
+  width: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: linear-gradient(to bottom, var(--gold), var(--rose));
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+  pointer-events: none;
+}
+
+html.motion-ok #member-milestones-list > .motion-timeline-rule {
+  background: linear-gradient(to bottom, var(--member-accent, var(--gold)), var(--gold-light));
+}
 
 /* ===== [/scroll] ======================================================== */
 
 
 /* ===== [overlays] Overlays & panels — owner: Scroll & Overlays agent ==== */
+/* Dialog panels: Anime.js owns the entrance/exit transform (scripts/motion/
+   overlays.js); the backdrop opacity transitions stay legacy. */
+html.motion-ok .dossier,
+html.motion-ok .stage-playbill,
+html.motion-ok .concert-player__dialog {
+  transform: none;
+  transition: none;
+}
+
+/* Toast: the spring pop drives transform, CSS keeps the opacity fade. */
+html.motion-ok .toast {
+  transform: none;
+  transition-property: opacity;
+}
 
 /* ===== [/overlays] ====================================================== */
 
