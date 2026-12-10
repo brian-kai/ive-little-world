@@ -39,6 +39,8 @@
      when ctx.firstRun is true, otherwise ctx.settle() the targets.
    - Entrance animations must use explicit [from, to] values (pending elements
      compute to opacity 0) and must end in ctx.settle().
+   - Use translateX/translateY rather than the x/y shorthands: on SVG elements
+     Anime.js animates the x/y attributes instead of a transform.
    ========================================================================== */
 
 import { animate, createScope, engine, version } from "./vendor/anime.esm.min.js";
@@ -412,9 +414,11 @@ function runModule(mod, doc, win, page) {
           }
         };
         if (options.delay !== undefined) params.delay = options.delay;
+        // translateX/Y (not the x/y shorthands): on SVG targets Anime.js would
+        // animate the x/y *attributes* instead of a GPU transform.
         const y = options.y ?? DISTANCE.md;
-        if (y) params.y = [y, 0];
-        if (options.x) params.x = [options.x, 0];
+        if (y) params.translateY = [y, 0];
+        if (options.x) params.translateX = [options.x, 0];
         if (options.scale !== undefined && options.scale !== 1) params.scale = [options.scale, 1];
         return transient(animate(els, params));
       },
