@@ -2,7 +2,7 @@
 
 > *Issue No. 05 · Winter 2026 — An Editorial Magazine Sanctuary for DIVE*
 
-**ATELIER IVE** 是一座以法式紙本雜誌（*Kinfolk* × *Vogue* × 高訂沙龍美學）為靈感打造的純靜態 IVE 粉絲典藏網頁，完整收錄 2021 年出道至 2026 年五週年的重要音樂時代與成員人物誌，零外部框架依賴，可直接部署至 GitHub Pages。
+**ATELIER IVE** 是一座以法式紙本雜誌（*Kinfolk* × *Vogue* × 高訂沙龍美學）為靈感打造的純靜態 IVE 粉絲典藏網頁，完整收錄 2021 年出道至 2026 年五週年的重要音樂時代與成員人物誌，零前端框架依賴（動效層僅以自架託管的 Anime.js v5 驅動，不使用任何 CDN），可直接部署至 GitHub Pages。
 
 ## 內容亮點
 
@@ -27,6 +27,7 @@
   - **全新上傳工作室（Concert Upload Studio）**：支援雙模式上傳與收藏管理：(1) **本機影片檔案**（拖放 / 選擇 MP4 / WebM / MOV 檔案，自動偵測片長與封面，私密保存在瀏覽器 IndexedDB 中，重整不遺失）；(2) **YouTube 雲端同步**（貼上 YouTube 網址或 ID，透過 `/api/concerts` 儲存至雲端資料庫，所有裝置開啟皆可同步觀看）。支援自訂封面圖片、歌單與現場心情記錄，並可直接於放映室刪除個人收藏。
   - 內建 16:9 劇院式暗調播放器彈窗，同時支援本機 Blob / 檔案串流與 `youtube-nocookie.com` 隱私嵌入，並隨片呈現收錄曲目單、原創標籤與鍵盤導航。
 - **行動裝置觸控最佳化（Mobile UI/UX Polish）**：專為手機螢幕（`375px`–`430px`）打造精簡單行頂欄、`44×44px` 觸控漢堡選單＋模糊遮罩抽屜與快捷入口、雙欄繆思畫報、底頁式（Bottom-Sheet）人物誌與舞台節目單彈窗（含固定頂端關閉鈕與左右滑動換頁手勢）、水平捲動分類列、DIVE 會員卡預覽優先排版、iOS `16px` 防自動縮放輸入框、`safe-area-inset-bottom` 底部播放器與浮動回頂端按鈕。
+- **Anime.js 編輯式動效層（Motion Layer）**：以自架 Anime.js v5 打造首屏 Timeline 依序進場（金色裁切線描繪與封印徽章彈性登場）、卡片牆交錯進場與 hover／點擊彈簧回饋、DIVE 會員卡慣性拖曳回彈、捲動進場與克制視差、彈窗／抽屜／分頁過渡；全面支援 `prefers-reduced-motion` 降級，並具備防卡住看門狗與故障安全回退（詳見〈動效架構〉）。
 - **DIVE 專屬互動手札（Le Sanctuaire DIVE）**
   - **今日 Lucky Vicky 靈感籤**：3D 翻牌語錄卡與每日推薦配樂。
   - **DIVE 典藏會員卡工坊**：即時訂製象牙亞麻／絲絨黑曜／玫瑰絲絨三款通行證，支援一鍵匯出 `1200×740` 高解析 PNG 收藏卡。
@@ -42,6 +43,8 @@ ive-little-world/
 ├── concerts.html                     # 演唱會專區頁面（/concerts，站長現場影像典藏）
 ├── package.json                      # 開發伺服器、建置驗證與自動化測試指令設定
 ├── vercel.json                       # Vercel 靜態資源＋Serverless API 部署與快取設定
+├── tsconfig.json                     # JSDoc 型別檢查設定（動效模組 strict checkJs）
+├── eslint.config.mjs                 # ESLint Flat Config（動效模組採嚴格規則）
 ├── .env.example                      # 資料庫與限流環境變數範本
 ├── api/
 │   ├── health.js                     # GET /api/health 服務與儲存引擎健康檢查
@@ -58,7 +61,8 @@ ive-little-world/
 │   ├── concert-vault.css             # 演唱會專區、放映室卡片網格與劇院播放器樣式
 │   ├── soul-quiz.css                 # DIVE 靈魂專輯測驗與結果證書樣式
 │   ├── letters-wall.css              # 共享短箋牆同步徽章、排序篩選、骨架與響應式樣式
-│   └── mobile-ux.css                 # 手機版觸控動線、抽屜遮罩、底頁彈窗與安全區排版樣式
+│   ├── mobile-ux.css                 # 手機版觸控動線、抽屜遮罩、底頁彈窗與安全區排版樣式
+│   └── motion.css                    # 動效層樣式（首屏預先隱藏、降級安全網；依模組分區維護）
 ├── scripts/
 │   ├── data.js                       # 2021–2026 IVE 成員、音樂與語錄資料庫
 │   ├── stage-data.js                 # 巡演里程碑摘要與 8 大經典舞台檔案資料
@@ -70,6 +74,18 @@ ive-little-world/
 │   ├── soul-quiz.js                  # 靈魂專輯測驗計分、互動面板與 PNG 證書匯出模組
 │   ├── letters-client.js             # 共享短箋牆前端控制器（裝置識別碼、API 同步、離線降級）
 │   ├── mobile-ux.js                  # 行動裝置手勢切換、抽屜控制、分頁置中與回頂端互動模組
+│   ├── motion-preflight.js           # <head> 動效預檢（motion-ok／減少動態效果／4 秒故障安全）
+│   ├── motion/                       # Anime.js 動效層（同源 ES Modules，詳見〈動效架構〉）
+│   │   ├── index.js                  # 進入點：依序啟動 guards → hero → cards → scroll → overlays
+│   │   ├── core.js                   # 共用執行環境（createScope 生命週期與清理、降級、斷路器、ATELIER_MOTION）
+│   │   ├── tokens.js                 # Motion Tokens（duration、easing、stagger、spring、位移與上限）
+│   │   ├── hero.js · hero-plan.js    # 三頁首屏 Timeline 進場與成員切換過場
+│   │   ├── cards*.js                 # 卡片網格交錯進場、hover／點擊彈簧回饋、會員卡拖曳回彈
+│   │   ├── scroll.js                 # 區塊捲動進場、編年史時間軸與克制視差
+│   │   ├── overlays.js               # 彈窗、抽屜、分頁與篩選切換過渡
+│   │   ├── guards.js · guards-debug.js # 防卡住看門狗、列印與 bfcache 安全網、除錯效能探針
+│   │   └── vendor/                   # 自架 Anime.js v5.0.1 tree-shaken 打包（含 TypeScript 型別與 MIT 授權）
+│   ├── build-anime-vendor.mjs        # 由 node_modules/animejs 產生 vendor 打包並檢查版本漂移
 │   ├── dev-server.mjs                # 本機全端開發伺服器（靜態頁面 + /api/* 路由 + Range 串流）
 │   └── verify-build.mjs              # 建置與資料交叉驗證（JS/API 語法、資源路徑、HTML ID、CSS、vercel.json）
 ├── tests/
@@ -80,9 +96,14 @@ ive-little-world/
 │   │   ├── letters-backend.test.mjs  # 後端驗證、限流與 File Store 持久層單元測試
 │   │   ├── letters-api.test.mjs      # /api/* HTTP 端點整合測試
 │   │   ├── letters-client.test.mjs   # 前端短箋牆輔助函式測試
-│   │   └── mobile-ux.test.mjs        # 手機手勢辨識、抽屜與捲動閾值單元測試
+│   │   ├── mobile-ux.test.mjs        # 手機手勢辨識、抽屜與捲動閾值單元測試
+│   │   └── motion-*.test.mjs         # 動效層 vendor／Tokens／核心協定、各模組動效計畫與靜態守則測試
+│   ├── formal/
+│   │   └── verify-invariants.mjs     # 形式化不變式證明
 │   └── e2e/
-│       └── test_site.py              # Playwright 桌面、多訪客與多尺寸手機 UI/UX 端到端測試
+│       ├── test_site.py              # Playwright 桌面、多訪客與多尺寸手機 UI/UX 端到端測試
+│       ├── concert_vault_e2e.py      # 演唱會專區與上傳工作室端到端測試
+│       └── motion_e2e.py             # 動效層防護（不卡住、降級、中斷、GPU 屬性、觸控捲動、CLS、列印）
 └── assets/
     ├── favicon.svg                   # ATELIER IVE 徽章圖示
     ├── fonts/                        # 全站本地 WOFF2 切分字體（跨地區不依賴 Google Fonts）
@@ -107,6 +128,59 @@ ive-little-world/
             ├── revive-solo-showcase-2026.jpg
             └── fifth-anniversary-2026.jpg
 ```
+
+## 動效架構（Anime.js Motion Layer）
+
+動效層以**漸進增強**方式疊加在既有頁面上：不改動版面架構、資料流與原有互動邏輯，動效關閉、降級或失效時網站行為與原本完全相同。
+
+### 相依套件與打包
+
+- **`animejs@5.0.1`**（`dependencies`，精確鎖定版本）：以 `npm run vendor:anime`（esbuild tree-shaking）只打包實際使用的 17 個 API，輸出至 `scripts/motion/vendor/anime.esm.min.js`（約 89 KB／gzip 約 33 KB，完整套件約 131 KB／45 KB），並附 MIT 授權與 TypeScript 型別（`anime.esm.min.d.ts` 直接轉出 `animejs` 官方型別）。網站以同源 ES Module 載入，符合 CSP `script-src 'self'`，不依賴任何 CDN。
+- **開發依賴**：`esbuild`（vendor 打包）、`typescript`（`npm run typecheck`，JSDoc strict `checkJs`）、`eslint`、`@eslint/js`、`globals`（`npm run lint`，同時檢查 vendor 與鎖定版本一致）。
+- **升級 Anime.js**：修改 `package.json` 版本 → `npm install` → `npm run vendor:anime` → `npm test`。
+
+### 載入與生命週期
+
+1. `<head>` 中的 `scripts/motion-preflight.js` 在首次繪製前判斷：未開啟「減少動態效果」且瀏覽器支援 ES Modules 時，加上 `html.motion-ok`（只有此時才允許預先隱藏進場內容）；若 4 秒內動效模組未成功啟動，自動改為 `html.motion-failsafe` 並立即顯示全部內容。
+2. 頁尾的 `<script type="module" src="scripts/motion/index.js">` 會等原有腳本完成 `DOMContentLoaded` 渲染後才啟動各模組，確保操作的是已渲染完成的網格與內容；全部模組設定完成後加上 `html.motion-ready`。
+3. 每個模組都在獨立的 Anime.js `createScope`（監聽減少動態效果、手機寬度 ≤ 768px、觸控指標、hover 能力）中執行。媒體查詢改變時整個 scope 會先 `revert()`（移除所有 inline 樣式、事件監聽與觀察器）再重建；一次性進場只在首次執行播放，避免重複觸發與記憶體洩漏。
+4. 進場協定：預先隱藏的元素帶有 `data-motion-enter`，只有在 `html.motion-ok` 下才由 CSS 隱藏；動畫一律使用明確的 `[from, to]` 值，結束後 `settle()` 標記為 `done` 並清除 inline 動效樣式。
+
+### 模組與職責
+
+| 模組 | 檔案 | 職責 |
+| --- | --- | --- |
+| core | `scripts/motion/core.js` | 模組生命週期（scope、`ctx.on`／`ctx.observe`／`ctx.transient` 自動清理）、降級偵測、斷路器、`ATELIER_MOTION` 除錯 API |
+| tokens | `scripts/motion/tokens.js` | 全站共用的 Motion Tokens |
+| guards | `guards.js`、`guards-debug.js` | 防卡住看門狗、bfcache 返回與列印安全網、`will-change` 清理、除錯效能探針 |
+| hero | `hero.js`、`hero-plan.js` | 三個頁面的首屏 `createTimeline` 進場與成員切換過場 |
+| cards | `cards.js`、`cards-grids.js`、`cards-feedback.js`、`cards-drag.js`、`cards-helpers.js` | 卡片網格／清單交錯進場、hover／點擊／標籤彈簧回饋、會員卡拖曳回彈 |
+| scroll | `scroll.js` | 區塊捲動進場、時間軸與克制視差 |
+| overlays | `overlays.js` | 彈窗、抽屜、分頁與篩選切換過渡 |
+| 樣式 | `styles/motion.css` | 依模組分區維護；所有隱藏內容或中和既有轉場的規則都限定在 `html.motion-ok` 之下 |
+
+### Motion Tokens（`scripts/motion/tokens.js`）
+
+| Token | 值 | 用途 |
+| --- | --- | --- |
+| `DURATION` | instant 120／fast 220／base 420／slow 640／hero 860／draw 1100 ms | 微互動、一般進場、首屏與線條描繪 |
+| `EASE` | `editorial` = `cubic-bezier(0.22, 1, 0.36, 1)`（與 CSS `--ease-editorial` 一致）、`outQuart`、`outCubic`、`inOutQuart`、`inQuad` | 全站統一曲線 |
+| `STAGGER` | tight 35／base 60／loose 90 ms，總展開上限 480 ms | 交錯進場（`cappedStaggerStep()` 自動壓縮） |
+| `SPRING` | snappy／gentle／bouncy／release（Anime.js `spring()`） | 按壓、hover、徽章彈出與拖曳回彈 |
+| `DISTANCE`／`SCALE` | 位移 6–40 px；按壓 0.97、hover 1.02、彈出 1.12、進場 0.96 | 克制的位移與縮放幅度 |
+| `PARALLAX`／`SCROLL`／`LIMITS` | 視差最大 36 px（手機 14 px）；捲動進場門檻為視窗 88%；單段進場 ≤ 1.4 秒、單批交錯 ≤ 24 項 | 節奏與效能上限 |
+
+### 無障礙與降級設定
+
+- **`prefers-reduced-motion: reduce`**：不加 `motion-ok`，內容從不預先隱藏；不播放進場、視差、彈簧與拖曳，狀態改變即時完成。使用者在瀏覽途中切換系統設定時，也會立即顯示所有內容。
+- **僅動畫 GPU 友善屬性**：`transform`、`opacity` 與 SVG `stroke-dashoffset`，不觸發版面重排；SVG 一律使用 `translateX`／`translateY`，避免誤寫 SVG 屬性。
+- **不影響內容與操作**：不拆字、不改文字、不改焦點順序與 ARIA；新增的裝飾 SVG 皆為 `aria-hidden`、不佔版面（無 CLS）；觸控與滾輪監聽一律 passive，不阻擋手機捲動；拖曳只在精細指標裝置啟用。
+- **失效保護**：動效模組拋出錯誤時觸發斷路器（`html.motion-off`），還原所有動畫並顯示全部內容；動效腳本未載入時 4 秒後 failsafe；看門狗會自動顯示逾時仍被隱藏的元素；列印與 bfcache 返回頁面時立即完成所有動畫。
+
+### 除錯
+
+- `window.ATELIER_MOTION`：`version`、`modules`、`page`、`enabled`、`reduced`、`isIdle()`、`whenIdle()`、`pending()`、`revealAll()`、`disable(reason)`。
+- 在網址加上 `?motion-debug`（或設定 `localStorage.atelierMotionDebug = "1"`）可在主控台查看進場期間的長任務、同時進行的動畫數與 CLS。
 
 ## 本機開發與全端預覽
 
@@ -136,16 +210,25 @@ npm run dev
 專案使用 Node.js 內建測試工具與 Python Playwright 進行完整驗證：
 
 ```bash
-# 執行靜態與後端建置驗證（JS/API 語法、資源路徑、HTML ID、CSS 括號平衡、vercel.json 與資料交叉驗證）
+# 程式碼檢查（ESLint，動效模組採嚴格規則）並確認 Anime.js vendor 打包與鎖定版本一致
+npm run lint
+
+# JSDoc 型別檢查（tsc，動效模組 strict checkJs）
+npm run typecheck
+
+# 執行靜態與後端建置驗證（JS/API 語法、資源路徑、HTML ID、CSS 括號平衡、vercel.json、資料交叉驗證與動效模組匯入／vendor 檢查）
 npm run build
 
-# 執行單元與 API 整合測試（Stage Gallery、Soul Quiz 與 Shared Letters 後端/API/前端模組）
+# 執行單元與 API 整合測試（Stage Gallery、Soul Quiz、Shared Letters 後端/API/前端模組與動效層）
 npm run test:unit
 
-# 執行端到端與多訪客跨裝置隔離及桌面/行動裝置響應式測試
+# 形式化不變式證明
+npm run verify:formal
+
+# 執行端到端與多訪客跨裝置隔離、桌面/行動裝置響應式及動效層防護測試
 npm run test:e2e
 
-# 依序執行完整建置檢查與所有單元及 E2E 測試
+# 依序執行 lint → typecheck → build → 單元 → 形式化證明 → E2E
 npm test
 ```
 
