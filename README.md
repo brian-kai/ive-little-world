@@ -142,7 +142,7 @@ ive-little-world/
 ### 載入與生命週期
 
 1. `<head>` 中的 `scripts/motion-preflight.js` 在首次繪製前判斷：未開啟「減少動態效果」且瀏覽器支援 ES Modules 時，加上 `html.motion-ok`（只有此時才允許預先隱藏進場內容）；若 4 秒內動效模組未成功啟動，自動改為 `html.motion-failsafe` 並立即顯示全部內容。
-2. 頁尾的 `<script type="module" src="scripts/motion/index.js">` 會等原有腳本完成 `DOMContentLoaded` 渲染後才啟動各模組，確保操作的是已渲染完成的網格與內容；全部模組設定完成後加上 `html.motion-ready`。
+2. 頁尾以 `<script type="module" async src="scripts/motion/index.js">` 載入動效入口，`<head>` 則以 `<link rel="modulepreload">` 平行預載整個靜態模組圖（入口、各模組與 vendor 共 14 個檔案，由 `npm run build` 檢查與 import 關係一致）。`async` 讓動效模組永遠不會延後 `DOMContentLoaded` 與原有渲染腳本（節流 4G 實測：一般的延遲模組腳本會讓首頁 `DOMContentLoaded` 由約 1.5 秒延至 4.4 秒），預載則讓動效在首次繪製後約 1 秒內啟動、趕上 4 秒故障安全期限；入口仍會等原有腳本完成 `DOMContentLoaded` 渲染後才啟動各模組，確保操作的是已渲染完成的網格與內容；全部模組設定完成後加上 `html.motion-ready`。
 3. 每個模組都在獨立的 Anime.js `createScope`（監聽減少動態效果、手機寬度 ≤ 768px、觸控指標、hover 能力）中執行。媒體查詢改變時整個 scope 會先 `revert()`（移除所有 inline 樣式、事件監聽與觀察器）再重建；一次性進場只在首次執行播放，避免重複觸發與記憶體洩漏。
 4. 進場協定：預先隱藏的元素帶有 `data-motion-enter`，只有在 `html.motion-ok` 下才由 CSS 隱藏；動畫一律使用明確的 `[from, to]` 值，結束後 `settle()` 標記為 `done` 並清除 inline 動效樣式。
 

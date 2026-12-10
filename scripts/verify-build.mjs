@@ -236,6 +236,22 @@ for (const full of collectJs(MOTION_DIR)) {
 }
 if (!isFile(path.join(MOTION_DIR, "index.js"))) addError("Missing motion entry module scripts/motion/index.js");
 
+// Static import closure of the entry (dynamic import() and JSDoc import types
+// are not followed): every page modulepreloads exactly these files, so the
+// async entry boots without an import waterfall.
+const motionGraph = [];
+for (const queue = ["index.js"]; queue.length;) {
+  const rel = queue.shift();
+  if (motionGraph.includes(rel)) continue;
+  motionGraph.push(rel);
+  const full = path.join(MOTION_DIR, rel);
+  if (!isFile(full)) continue;
+  for (const m of readText(full).matchAll(RELATIVE_IMPORT_RE)) {
+    const target = path.relative(MOTION_DIR, path.resolve(path.dirname(full), m[1])).split(path.sep).join("/");
+    if (!target.startsWith("..") && !motionGraph.includes(target)) queue.push(target);
+  }
+}
+
 for (const page of ["index.html", "member.html", "concerts.html"]) {
   const abs = path.join(ROOT, page);
   if (!isFile(abs)) continue;
@@ -246,9 +262,17 @@ for (const page of ["index.html", "member.html", "concerts.html"]) {
   if (preflightAt === -1) addError(`${page} must load scripts/motion-preflight.js in <head>`);
   else if (firstCssAt !== -1 && preflightAt > firstCssAt) addError(`${page} must load scripts/motion-preflight.js before its stylesheets`);
   if (!/<link\s+rel="stylesheet"\s+href="[^"]*styles\/motion\.css"/.test(head)) addError(`${page} must link styles/motion.css in <head>`);
-  if (!/<script\s+type="module"\s+src="[^"]*scripts\/motion\/index\.js"\s*><\/script>/.test(html)) addError(`${page} must load scripts/motion/index.js as a module script`);
+  // async: a deferred module would hold DOMContentLoaded (and every page
+  // renderer listening for it) until the whole motion graph has downloaded.
+  if (!/<script\s+type="module"\s+async\s+src="[^"]*scripts\/motion\/index\.js"\s*><\/script>/.test(html)) addError(`${page} must load scripts/motion/index.js as an async module script (<script type="module" async src=…>)`);
+  const preloaded = [...head.matchAll(/<link\s+rel="modulepreload"\s+href="[^"]*?scripts\/motion\/([^"]+)"\s*\/?>/g)].map((m) => m[1]);
+  const missing = motionGraph.filter((rel) => !preloaded.includes(rel));
+  const extra = preloaded.filter((rel) => !motionGraph.includes(rel));
+  if (missing.length || extra.length || new Set(preloaded).size !== preloaded.length) {
+    addError(`${page} <head> must modulepreload exactly the static motion graph (${motionGraph.length} files)${missing.length ? `; missing: ${missing.join(", ")}` : ""}${extra.length ? `; not in the graph: ${extra.join(", ")}` : ""}`);
+  }
 }
-motionSummary.push(`${motionModuleCount} motion modules`);
+motionSummary.push(`${motionModuleCount} motion modules (${motionGraph.length} preloaded)`);
 
 const constPath = path.join(ROOT, "api/_lib/constants.js");
 if (!isFile(constPath)) addError("Missing backend constants file: api/_lib/constants.js");

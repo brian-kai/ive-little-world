@@ -1,10 +1,13 @@
 // @ts-check
 /* ==========================================================================
-   ATELIER IVE — Motion entry point (loaded as <script type="module">)
+   ATELIER IVE — Motion entry point (loaded as <script type="module" async>)
    --------------------------------------------------------------------------
    Boots every Anime.js motion module after the page's own classic scripts
-   have rendered their markup (DOMContentLoaded). Module order matters only
-   for the first frame: guardrails first, then the hero entrance.
+   have rendered their markup (DOMContentLoaded). `async` keeps the module
+   graph from ever delaying DOMContentLoaded; every page modulepreloads this
+   file's whole static import graph (checked by scripts/verify-build.mjs).
+   Module order matters only for the first frame: guardrails first, then the
+   hero entrance.
    ========================================================================== */
 
 import { bootMotion } from "./core.js";

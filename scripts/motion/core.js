@@ -526,11 +526,13 @@ function exposeDebugApi(modules, doc, win) {
 }
 
 /**
- * Boot every motion module once the page's own scripts have rendered.
- * This module script executes before DOMContentLoaded, while the classic
- * scripts have already registered their DOMContentLoaded renderers; listening
- * for that event here therefore always runs after them, so the motion layer
- * enhances fully rendered markup.
+ * Boot every motion module once the page's own scripts have rendered (they
+ * all listen for DOMContentLoaded on `document`). The entry is an async
+ * module script, so it may run just before or after that event: before it,
+ * the core listens on `window`, which runs after every `document` listener
+ * whatever the registration order (the event bubbles from the document to the
+ * window) — so even an entry moved ahead of the classic scripts enhances fully
+ * rendered markup; after it, the core starts at once.
  * @param {MotionModule[]} modules
  * @param {{ doc?: Document, win?: Window }} [env]
  */
@@ -557,16 +559,16 @@ export function bootMotion(modules, env = {}) {
     started = true;
     start();
   };
-  doc.addEventListener("DOMContentLoaded", startOnce, { once: true });
+  win.addEventListener("DOMContentLoaded", startOnce, { once: true });
   // Fallback for engines without navigation timing that already fired DOMContentLoaded.
   win.addEventListener("load", startOnce, { once: true });
 }
 
 /**
  * Whether DOMContentLoaded has already been dispatched. readyState alone can't
- * tell: module scripts run with readyState "interactive" but BEFORE
- * DOMContentLoaded (HTML spec: deferred and module scripts execute between the
- * end of parsing and that event), i.e. before the legacy renderers.
+ * tell: after parsing the document is "interactive" before DOMContentLoaded
+ * fires (HTML spec: deferred scripts run in between, and an async module can
+ * execute in that gap too), i.e. possibly before the legacy renderers.
  * @param {Pick<Document, "readyState">} doc
  * @param {{ performance?: { getEntriesByType?: (type: string) => PerformanceEntryList } }} win
  * @returns {boolean}

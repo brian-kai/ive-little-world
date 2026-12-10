@@ -15,7 +15,7 @@ import {
 } from "../../scripts/motion/tokens.js";
 import {
   ANIME_VERSION, ENTER_ATTR, ENTER_DONE, HTML_CLASS, MEDIA_QUERIES,
-  completeRunningAnimations, defineMotionModule, detectPage, domContentLoadedFired, isEngineIdle,
+  bootMotion, completeRunningAnimations, defineMotionModule, detectPage, domContentLoadedFired, isEngineIdle,
   markPending, pendingElements, prefersReducedMotion, settle, toElements, whenIdle
 } from "../../scripts/motion/core.js";
 
@@ -192,6 +192,21 @@ test("domContentLoadedFired waits for DOMContentLoaded even while readyState is 
   // Without navigation timing an interactive document is treated as "not yet" (load fallback boots it).
   assert.equal(domContentLoadedFired({ readyState: "interactive" }, {}), false);
   assert.equal(domContentLoadedFired({ readyState: "interactive" }, { performance: {} }), false);
+});
+
+test("bootMotion (async entry) waits for DOMContentLoaded on window, after every document renderer", () => {
+  // An async entry is not ordered against the page's document-level
+  // DOMContentLoaded renderers; a window listener runs after all of them
+  // whatever the registration order, because the event bubbles to window.
+  const registered = [];
+  const target = (name) => ({ addEventListener: (type) => registered.push(`${name}:${type}`) });
+  const doc = { ...target("document"), readyState: "loading" };
+  const win = { ...target("window"), performance: { getEntriesByType: () => [{ domContentLoadedEventStart: 0 }] } };
+  bootMotion([], { doc: /** @type {any} */ (doc), win: /** @type {any} */ (win) });
+  assert.deepEqual(registered, ["window:DOMContentLoaded", "window:load"]);
+  // Booting is one-shot per page view.
+  bootMotion([], { doc: /** @type {any} */ (doc), win: /** @type {any} */ (win) });
+  assert.equal(registered.length, 2);
 });
 
 test("markPending/settle implement the pending → done protocol and clear motion styles only", () => {
