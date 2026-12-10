@@ -7,6 +7,8 @@
    exactly one mechanism. Delegated, passive capture listeners drive one lazy
    createAnimatable() per element with token springs; once an element is back
    at rest its animatable is reverted, which removes every inline transform.
+   Hover lifts cards (CARD_SELECTOR) and, with the legacy 1px rise, the buttons
+   whose CSS hover transform the [cards] CSS hands over (HOVER_BUTTON_SELECTOR).
    Focus order, focus rings, ARIA and the app's own handlers are untouched.
    ========================================================================== */
 
@@ -14,18 +16,21 @@ import { createAnimatable, createTimer } from "./vendor/anime.esm.min.js";
 import { ENTER_ATTR } from "./core.js";
 import { DURATION, EASE, springEase } from "./tokens.js";
 import {
-  CARD_SELECTOR, FEEDBACK, NEVER_SELECTOR, PRESS_SELECTOR, TAB_KEY_ATTRS, TAB_SELECTOR, feedbackTarget
+  CARD_SELECTOR, FEEDBACK, HOVER_BUTTON_SELECTOR, NEVER_SELECTOR, PRESS_SELECTOR, TAB_KEY_ATTRS, TAB_SELECTOR,
+  feedbackTarget
 } from "./cards-helpers.js";
 
 /** @typedef {import("./core.js").MotionContext} MotionContext */
 /** @typedef {import("./cards-grids.js").FrameQueue} FrameQueue */
 /** @typedef {import("./cards-grids.js").FeedbackBridge} FeedbackBridge */
+/** @typedef {import("./cards-helpers.js").FeedbackKind} FeedbackKind */
 /** @typedef {import("./vendor/anime.esm.min.js").Timer} Timer */
 /** @typedef {ReturnType<typeof createAnimatable>} AnimatableObject */
 
 /**
  * @typedef {Object} FeedbackRecord
  * @property {AnimatableObject} anim
+ * @property {FeedbackKind} kind hover target family (fixed when the record is created)
  * @property {boolean} hover
  * @property {boolean} press
  * @property {Timer | null} timer
@@ -34,8 +39,29 @@ import {
 /** Pending or entering elements (and their descendants) never get feedback. */
 const BUSY_SELECTOR = `[${ENTER_ATTR}=""], ${NEVER_SELECTOR}`;
 
+/** Hover-lift families, outermost first: a button inside a card lifts with it. */
+const HOVER_SELECTORS = Object.freeze([CARD_SELECTOR, HOVER_BUTTON_SELECTOR]);
+
 /** @param {EventTarget | null} target @param {string} selector */
 const closestTo = (target, selector) => (target instanceof Element ? target.closest(selector) : null);
+
+/** @param {Element} el */
+const isInert = (el) => el.matches(":disabled, [aria-disabled='true']");
+
+/**
+ * Elements around `target` that lift while hovered (closest card and closest button).
+ * @param {EventTarget | null} target
+ * @returns {Element[]}
+ */
+function hoverTargets(target) {
+  /** @type {Element[]} */
+  const found = [];
+  for (const selector of HOVER_SELECTORS) {
+    const el = closestTo(target, selector);
+    if (el) found.push(el);
+  }
+  return found;
+}
 
 /** Identity leftovers (e.g. `scale(1)`) are dropped once an element is back at rest. */
 const IDENTITY_TRANSFORM = /^(?:\s*(?:translate[XYZ]?\(\s*0(?:px)?\s*\)|scale\(\s*1\s*\)|rotate\(\s*0(?:deg)?\s*\))\s*)+$/;
@@ -81,7 +107,13 @@ export function setupFeedback(ctx, frames) {
     if (existing) return existing;
     for (const [other, rec] of records) if (!other.isConnected) release(other, rec);
     /** @type {FeedbackRecord} */
-    const rec = { anim: createAnimatable(el, { y: 0, scale: 0 }), hover: false, press: false, timer: null };
+    const rec = {
+      anim: createAnimatable(el, { y: 0, scale: 0 }),
+      kind: el.matches(CARD_SELECTOR) ? "card" : "button",
+      hover: false,
+      press: false,
+      timer: null
+    };
     records.set(el, rec);
     return rec;
   }
@@ -151,23 +183,37 @@ export function setupFeedback(ctx, frames) {
     track(e);
     if (e.pointerType === "touch") return;
     sweep(e.target);
-    const card = closestTo(e.target, CARD_SELECTOR);
-    if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget)) || blocked(card)) return;
-    const rec = ensure(card);
-    if (rec.hover) return;
-    rec.hover = true;
-    drive(card, rec, "gentle");
+    for (const el of hoverTargets(e.target)) {
+      if ((e.relatedTarget instanceof Node && el.contains(e.relatedTarget)) || blocked(el) || isInert(el)) continue;
+      const rec = ensure(el);
+      if (rec.hover) continue;
+      rec.hover = true;
+      drive(el, rec, "gentle");
+    }
   }
 
   /** @param {PointerEvent} e */
   function onOut(e) {
     if (e.pointerType === "touch") return;
-    const card = closestTo(e.target, CARD_SELECTOR);
-    if (!card || (e.relatedTarget instanceof Node && card.contains(e.relatedTarget))) return;
-    const rec = records.get(card);
-    if (!rec || !rec.hover) return;
+    for (const el of hoverTargets(e.target)) {
+      if (e.relatedTarget instanceof Node && el.contains(e.relatedTarget)) continue;
+      const rec = records.get(el);
+      if (!rec || !rec.hover) continue;
+      rec.hover = false;
+      drive(el, rec, "gentle");
+    }
+  }
+
+  /**
+   * A hovered button that its click disabled (e.g. a submit in flight) drops its
+   * lift, as the legacy `:disabled { transform: none }` rule does.
+   * @param {Element} el
+   */
+  function lowerIfInert(el) {
+    const rec = records.get(el);
+    if (!rec || !rec.hover || !el.isConnected || !isInert(el)) return;
     rec.hover = false;
-    drive(card, rec, "gentle");
+    drive(el, rec, "gentle");
   }
 
   /** @param {PointerEvent} e */
@@ -175,7 +221,7 @@ export function setupFeedback(ctx, frames) {
     track(e);
     if (e.button !== 0) return;
     const el = closestTo(e.target, PRESS_SELECTOR);
-    if (!el || blocked(el) || el.matches(":disabled, [aria-disabled='true']")) return;
+    if (!el || blocked(el) || isInert(el)) return;
     const rec = ensure(el);
     rec.press = true;
     pressed.add(el);
@@ -203,6 +249,8 @@ export function setupFeedback(ctx, frames) {
 
   /** @param {MouseEvent} e */
   function onClick(e) {
+    const button = closestTo(e.target, HOVER_BUTTON_SELECTOR);
+    if (button) frames.next(() => lowerIfInert(button));
     const tab = closestTo(e.target, TAB_SELECTOR);
     if (!tab) return;
     const wasActive = isActiveTab(tab);
@@ -238,8 +286,9 @@ export function setupFeedback(ctx, frames) {
       if (!hit || !next.contains(hit)) return;
       const lifted = ensure(next);
       lifted.hover = true;
-      lifted.anim.y(FEEDBACK.hover.y, 0);
-      lifted.anim.scale(FEEDBACK.hover.scale, 0);
+      const target = feedbackTarget(lifted);
+      lifted.anim.y(target.y, 0);
+      lifted.anim.scale(target.scale, 0);
     });
   }
 
