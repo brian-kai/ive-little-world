@@ -555,7 +555,11 @@ def run_motion_suite(
     page.wait_for_function(READY_JS, timeout=8000)
     page.emulate_media(reduced_motion="reduce")
     page.wait_for_function("() => document.documentElement.classList.contains('motion-reduce') && !document.documentElement.classList.contains('motion-ok')", timeout=4000)
-    page.evaluate("() => ATELIER_MOTION.whenIdle({ timeout: 4000 })")
+    # Settle before auditing, as everywhere else: the reduced-motion CSS gives every
+    # element a 0.01 ms transition, and Chromium starts opacity transitions on the
+    # compositor, so settled entrances read their from-value for a few frames
+    # after the switch (engine idle alone is not enough).
+    _settle(page, "reduced mid-entrance")
     assert page.evaluate("() => ATELIER_MOTION.pending().length") == 0, "reduced mid-entrance: pending elements remain"
     report = page.evaluate("() => window.__motionE2E.audit(false)")
     assert not report["hidden"] and not report["visiblePending"], f"reduced mid-entrance: hidden content {report['hidden'][:8]} {report['visiblePending'][:8]}"
