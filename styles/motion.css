@@ -247,5 +247,29 @@ html.motion-ok :is(.muse-card, .stage-card, .concert-card, .member-stage-card, a
 
 
 /* ===== [guards] Perf & Guardrails — owner: Perf & Guardrails agent ====== */
+/* Last-resort safety nets. Every rule here only REVEALS content (none hides
+   anything), so they apply in every motion state and never fight the other
+   sections: they target pending/rescued elements and paper only. */
 
+/* Elements the watchdog (scripts/motion/guards.js) had to settle stay visible
+   even if a stalled animation later writes a hidden inline opacity again. */
+[data-motion-rescued] {
+  opacity: 1 !important;
+}
+
+/* Print: paper never shows half-finished entrances or unrevealed .reveal
+   blocks (guards.js also settles them on beforeprint / print media; these
+   rules cover printing while scripts are not running). No transitions, so
+   the switch to print media is instant. */
+@media print {
+  html [data-motion-enter]:not([data-motion-enter="done"]),
+  html .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    rotate: none !important;
+    transition: none !important;
+  }
+}
 /* ===== [/guards] ======================================================== */
