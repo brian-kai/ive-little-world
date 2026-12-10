@@ -56,7 +56,10 @@ MEMBER_CLS_BUDGET = 0.01
 # member renders: the worst case for shell -> render shifts, which a fast local
 # load (render before first paint) would otherwise hide. At 900 px the folio bar
 # used to wrap only once MONOGRAPH III/IV/VI was written (CLS 0.65). The home
-# folio check holds back app.js the same way.
+# folio check holds back app.js the same way. Known exception, documented in
+# README.md: from 784 to 791 px this worst case reaches 0.010-0.014 for rei,
+# wonyoung and leeseo (the shell quote loses a line when Noto Serif TC loads,
+# and their quotes are longer than the shell's).
 SHELL_FIRST_DELAY_S = 0.3
 # Home folio check: index.html paints a fixed day count ("D+1830 WITH DIVE"),
 # then app.js writes the day's count. Near the bar's one-line limit the bar used
