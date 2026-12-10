@@ -19,7 +19,9 @@ contract checks that hold whatever the individual motion modules animate:
      app's own writes are whitelisted per element);
   f) mobile: no non-passive touch/wheel listeners from the motion layer, no
      touch-action:none on html/body/main/section, touch scrolling works;
-  g) CLS stays under budget (printed per page and viewport);
+  g) CLS stays under budget (printed per page and viewport); member pages,
+     whose hero shell in member.html mirrors the rendered hero, are held to a
+     tighter one, with all six /members/<id> routes checked at desktop width;
   h) print media never shows pending or unrevealed content.
 
 All waits are condition based (ATELIER_MOTION.whenIdle, wait_for_function).
@@ -36,7 +38,13 @@ from playwright.sync_api import expect
 DESKTOP = {"width": 1440, "height": 900}
 MOBILE = {"width": 375, "height": 812}
 PAGES = [("/", "home"), ("/members/wonyoung", "member"), ("/concerts", "concerts")]
+MEMBER_IDS = ["yujin", "gaeul", "rei", "wonyoung", "liz", "leeseo"]
 CLS_BUDGET = 0.1
+# The member hero shell (member.html) mirrors the hero member-page.js renders,
+# so first paint -> render keeps CLS near 0. The largest remainder is ~0.006 at
+# 1440x900 (/members/wonyoung: her name wraps onto a second line, which the
+# shared shell cannot know before the page script runs).
+MEMBER_CLS_BUDGET = 0.01
 SETTLE_TIMEOUT_MS = 7000  # > watchdog grace (2040 ms) + sweep cadence, with CPU headroom
 FAILSAFE_MS = 4000  # scripts/motion-preflight.js
 FAILSAFE_SLACK_MS = 750
@@ -334,8 +342,9 @@ def _check_page(page, path: str, expected: str, label: str, cls_report: list[str
     report = _audit(page, label)
     probe = _probe(page)
     cls = probe["cls"]
+    budget = MEMBER_CLS_BUDGET if expected == "member" else CLS_BUDGET
     cls_report.append(f"{label} CLS={cls:.4f}")
-    assert cls < CLS_BUDGET, f"{label}: CLS {cls:.4f} >= {CLS_BUDGET} (shifts: {probe['shifts']})"
+    assert cls < budget, f"{label}: CLS {cls:.4f} >= {budget} (shifts: {probe['shifts']})"
     if report["rescued"]:
         print(f"[INFO] {label}: guards watchdog had to settle {len(report['rescued'])} element(s): {report['rescued'][:6]}", flush=True)
     return probe
@@ -432,9 +441,19 @@ def run_motion_suite(
         _assert_gpu_only(probe, label)
         cls_report[-1] += f" motion-writes={probe['motionWrites']}"
         page.close()
+
+    # Every other member monograph (direct load): each renders its own hero
+    # over the same member.html shell, so each is held to MEMBER_CLS_BUDGET.
+    for member_id in [m for m in MEMBER_IDS if f"/members/{m}" not in dict(PAGES)]:
+        path = f"/members/{member_id}"
+        label = f"desktop {path}"
+        page = open_page(ctx)
+        page.goto(f"{origin_url}{path}", wait_until="load")
+        _assert_gpu_only(_check_page(page, path, "member", label, cls_report), label)
+        page.close()
     ctx.close()
     _assert_no_new_errors(page_errors, console_errors, marks, "desktop motion pages")
-    _log_pass("Motion desktop 1440x900: /, /members/wonyoung (+ #member-switcher SPA switch to /members/liz), /concerts boot motion-ok/ready, settle fully after a full scroll, write GPU-only properties")
+    _log_pass(f"Motion desktop 1440x900: /, all {len(MEMBER_IDS)} /members/<id> (+ #member-switcher SPA switch to /members/liz), /concerts boot motion-ok/ready, settle fully after a full scroll, write GPU-only properties")
 
     # ------------------------------------------------------------------
     # M2. Mobile 375x812 with touch: same audits + touch/scroll safety.
@@ -619,5 +638,5 @@ def run_motion_suite(
 
     real_failures = [item for item in local_failed if "ERR_ABORTED" not in item]
     assert not real_failures, f"motion suite failed requests: {real_failures}"
-    print(f"[INFO] Motion CLS (budget < {CLS_BUDGET}): " + "; ".join(cls_report), flush=True)
-    _log_pass(f"Motion CLS under {CLS_BUDGET} on every page and viewport; motion E2E suite finished in {time.monotonic() - started:.1f}s")
+    print(f"[INFO] Motion CLS (budget < {CLS_BUDGET}, member pages < {MEMBER_CLS_BUDGET}): " + "; ".join(cls_report), flush=True)
+    _log_pass(f"Motion CLS under {CLS_BUDGET} on every page and viewport, under {MEMBER_CLS_BUDGET} on member pages; motion E2E suite finished in {time.monotonic() - started:.1f}s")

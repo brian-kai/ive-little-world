@@ -166,6 +166,34 @@
     return `rgba(${parseInt(c.slice(0, 2), 16)}, ${parseInt(c.slice(2, 4), 16)}, ${parseInt(c.slice(4, 6), 16)}, ${a})`;
   }
 
+  // Hero copy of one member, exactly as renderHero() writes it. member.html's
+  // first-paint hero shell mirrors it for the default member, so rendering only
+  // swaps text and the hero keeps its layout (tests/unit/member-pages.test.mjs).
+  function buildHeroContent(member, profile = {}, nowDate) {
+    const sq = profile.signatureQuote;
+    const ageInfo = computeAgeAndCountdown(member.birthday, nowDate);
+    const facts = [
+      ["生日與年齡 Birthday", `${ageInfo.birthdayDisplay}（${ageInfo.age} 歲 · ${ageInfo.countdownText}）`],
+      ["出生地 Birthplace", member.birthplace],
+      ["身高與星座 Height / Zodiac", `${member.height}${profile.zodiac ? ` · ${profile.zodiac}` : ""}`],
+      ["DIVE 暱稱 Moniker", profile.fanNickname || member.nameTc],
+      ["官方角色 MINIVE", `${member.minive} · ${member.miniveDesc}`],
+      ["二專個人曲 Solo Track", member.soloTrack]
+    ];
+    return {
+      text: {
+        "member-eyebrow": `${profile.monographCode || `MONOGRAPH ${member.roman}`} · ${profile.symbol || member.roleTc}`,
+        "member-name-en": member.nameEn,
+        "member-name-native": `${member.nameTc} · ${member.nameKr} · ${member.role}`,
+        "member-french-title": member.frenchTitle,
+        "member-write-letter-cta": `寫短箋給${member.nameTc} ↓`
+      },
+      quoteHtml: sq?.tc ? `<p>「${escapeHtml(sq.tc)}」</p>${sq.en ? `<span class="member-hero__quote-en">${escapeHtml(sq.en)}</span>` : ""}` : null,
+      quoteText: member.essay || "",
+      factsHtml: facts.map(([l, v]) => `<div class="member-fact"><div class="member-fact__label">${escapeHtml(l)}</div><div class="member-fact__val">${escapeHtml(v)}</div></div>`).join("")
+    };
+  }
+
   const getOrCreateDeviceToken = (storage) => S.getOrCreateDeviceToken(storage, STORAGE_KEYS.deviceToken);
   const isNonEmptyString = (val) => typeof val === "string" && val.trim().length > 0;
 
@@ -363,35 +391,18 @@
     }
 
     function renderHero(member, profile) {
-      const set = (id, v) => { const el = byId(id); if (el) el.textContent = v; };
-      set("member-eyebrow", `${profile.monographCode || `MONOGRAPH ${member.roman}`} · ${profile.symbol || member.roleTc}`);
-      set("member-name-en", member.nameEn);
-      set("member-name-native", `${member.nameTc} · ${member.nameKr} · ${member.role}`);
-      set("member-french-title", member.frenchTitle);
+      const hero = buildHeroContent(member, profile);
+      for (const [id, v] of Object.entries(hero.text)) { const el = byId(id); if (el) el.textContent = v; }
+      byId("member-write-letter-cta")?.setAttribute("href", "#member-letters");
 
       const quoteEl = byId("member-hero-quote");
       if (quoteEl) {
-        const sq = profile.signatureQuote;
-        if (sq?.tc) quoteEl.innerHTML = `<p>「${escapeHtml(sq.tc)}」</p>${sq.en ? `<span class="member-hero__quote-en">${escapeHtml(sq.en)}</span>` : ""}`;
-        else quoteEl.textContent = member.essay || "";
+        if (hero.quoteHtml !== null) quoteEl.innerHTML = hero.quoteHtml;
+        else quoteEl.textContent = hero.quoteText;
       }
 
       const factsGrid = byId("member-facts-grid");
-      if (factsGrid) {
-        const ageInfo = computeAgeAndCountdown(member.birthday);
-        const facts = [
-          ["生日與年齡 Birthday", `${ageInfo.birthdayDisplay}（${ageInfo.age} 歲 · ${ageInfo.countdownText}）`],
-          ["出生地 Birthplace", member.birthplace],
-          ["身高與星座 Height / Zodiac", `${member.height}${profile.zodiac ? ` · ${profile.zodiac}` : ""}`],
-          ["DIVE 暱稱 Moniker", profile.fanNickname || member.nameTc],
-          ["官方角色 MINIVE", `${member.minive} · ${member.miniveDesc}`],
-          ["二專個人曲 Solo Track", member.soloTrack]
-        ];
-        factsGrid.innerHTML = facts.map(([l, v]) => `<div class="member-fact"><div class="member-fact__label">${escapeHtml(l)}</div><div class="member-fact__val">${escapeHtml(v)}</div></div>`).join("");
-      }
-
-      const writeCta = byId("member-write-letter-cta");
-      if (writeCta) { writeCta.textContent = `寫短箋給${member.nameTc} ↓`; writeCta.setAttribute("href", "#member-letters"); }
+      if (factsGrid) factsGrid.innerHTML = hero.factsHtml;
 
       const fig = byId("member-portrait-figure");
       if (fig) {
@@ -890,7 +901,7 @@
 
   const exportedApi = {
     MEMBER_IDS, STORAGE_KEYS, resolveMemberIdFromLocation, buildMemberPageUrl, resolveRootAssetPath,
-    computeMemberAdjacent, computeAgeAndCountdown, hexToRgba, getOrCreateDeviceToken,
+    computeMemberAdjacent, computeAgeAndCountdown, hexToRgba, buildHeroContent, getOrCreateDeviceToken,
     validateMemberProfilesData, sanitizeAndValidateClientInput, escapeHtml, initMemberPage
   };
   if (typeof window !== "undefined") window.ATELIER_MEMBER_PAGE = exportedApi;

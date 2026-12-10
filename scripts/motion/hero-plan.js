@@ -143,7 +143,7 @@ const PLANS = Object.freeze({
     defineBeat({ id: "french", selector: "#member-french-title", at: 6 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "seal", selector: "#member-portrait-seal", at: 7 * CADENCE, duration: SEAL_SETTLE_MS, ease: "seal", from: { opacity: 0, scale: SEAL_SCALE_FROM, rotate: -SEAL_TURN_DEG }, hide: true, rendered: true }),
     defineBeat({ id: "factsGrid", selector: "#member-facts-grid", at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0 }, hide: true }),
-    defineBeat({ id: "facts", selector: "#member-facts-grid .member-fact > *", at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0, y: DISTANCE.xs }, step: STAGGER.tight, hide: true, rendered: true, absent: true }),
+    defineBeat({ id: "facts", selector: "#member-facts-grid .member-fact > *", at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0, y: DISTANCE.xs }, step: STAGGER.tight, hide: true, rendered: true }),
     defineBeat({ id: "actionsRow", selector: `${MEMBER} .member-hero__actions`, at: 9 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { y: DISTANCE.sm } }),
     defineBeat({ id: "actions", selector: `${MEMBER} .member-hero__actions > *`, at: 9 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0 }, step: STAGGER.base, hide: true }),
     defineBeat({ id: "credit", selector: "#member-portrait-credit", at: 9 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0, y: DISTANCE.xs }, hide: true, rendered: true })
