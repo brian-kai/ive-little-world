@@ -10,6 +10,13 @@ body.member-page section[id] { scroll-margin-top: 86px; }
 body.member-page .folio-bar { border-bottom: 1px solid var(--hairline); background: var(--paper-linen); }
 body.member-page #member-folio-no { font-weight: 500; letter-spacing: 0.18em; color: var(--ink-secondary); }
 body.member-page #member-debut-counter { color: var(--member-accent, var(--rose)); font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+/* No folio CLS. member.html paints "MONOGRAPH I" and a fixed day count for every member, then member-page.js writes the member's code (II-VI: up to 10px wider) and today's count. Wherever the widest line (~836px: III + meta + counts up to D+3,700) might not fit, the count always takes the second line, as it does below ~892px anyway, so the bar keeps its height on render (it used to grow 35px: CLS 0.65 around 900px). The query reads the bar's own content box, so classic scrollbars don't move it (846px is ~919px of viewport without one). */
+@media (min-width: 769px) {
+  body.member-page .folio-bar__inner { container: member-folio / inline-size; }
+  @container member-folio (max-width: 846px) {
+    body.member-page #member-debut-counter { flex-basis: 100%; }
+  }
+}
 .member-masthead { position: sticky; top: 0; z-index: 900; background: rgba(250, 247, 242, 0.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--hairline); transition: box-shadow var(--transition-fast); }
 .member-masthead.is-scrolled { box-shadow: 0 8px 30px rgba(23, 21, 19, 0.05); }
 .member-masthead__inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 68px; }

@@ -22,6 +22,17 @@ button { cursor: pointer; background: none; border: none; padding: 0; }
 .folio-bar { border-bottom: 1px solid var(--hairline); background: var(--paper-linen); font-size: 0.68rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-secondary); }
 .folio-bar__inner { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.58rem; flex-wrap: wrap; }
 .folio-bar__counter { color: var(--rose); font-weight: 600; }
+/* No home folio CLS. index.html paints a fixed day count, then app.js writes today's, and the counts' widths differ by up to 11px through D+3,700 (D+2,111 narrowest, D+3,000 widest). Near the one-line limit (921-933px of content, about 1002-1013px of viewport) the bar used to change between one and two lines (35px) after first paint: CLS 0.71 at 1003-1007px. Here the number of lines no longer depends on the count. From 900px the counter always takes the second line (the other two spans need 778px). From 927px, where the bar wrapped so far (D+1,836 needs 926.7px), it always stays on the first: the meta and the counter get margin-left: -0.5rem, which space-between gives back to the two gaps whenever the line fits anyway, so nothing moves, while a line up to 16px too wide (counts need at most 933px) still fits, its gaps narrowed to no less than 0.5rem. The query reads the bar's own content box, so classic scrollbars don't move it; :has() keeps it to the home folio. */
+@media (min-width: 769px) {
+  .folio-bar__inner:has(> #debut-day-counter) { container: home-folio / inline-size; }
+  @container home-folio (min-width: 900px) {
+    .folio-bar__counter { flex-basis: 100%; }
+  }
+  @container home-folio (min-width: 927px) {
+    .folio-bar__counter { flex-basis: auto; }
+    .folio-bar__meta-desktop, .folio-bar__counter { margin-left: -0.5rem; }
+  }
+}
 .masthead { position: sticky; top: 0; z-index: 900; background: rgba(250, 247, 242, 0.92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--hairline); transition: box-shadow var(--transition-fast); }
 .masthead.is-scrolled { box-shadow: 0 8px 30px rgba(23, 21, 19, 0.05); }
 .masthead__progress { position: absolute; left: 0; bottom: -1px; height: 1.5px; width: 0%; background: linear-gradient(90deg, var(--gold), var(--rose)); transition: width 80ms linear; }

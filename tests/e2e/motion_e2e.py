@@ -21,7 +21,12 @@ contract checks that hold whatever the individual motion modules animate:
      touch-action:none on html/body/main/section, touch scrolling works;
   g) CLS stays under budget (printed per page and viewport); member pages,
      whose hero shell in member.html mirrors the rendered hero, are held to a
-     tighter one, with all six /members/<id> routes checked at desktop width;
+     tighter one, with all six /members/<id> routes checked at desktop width
+     and at 900x900, where the folio bar is close to its one-line limit, with
+     member.html's static shell painted before member-page.js renders; the
+     home page is also loaded at 1005 and 1010 px wide, where its folio bar
+     is close to its one-line limit, with the clock set to D+3,000 and
+     index.html's static day count painted before app.js writes the count;
   h) print media never shows pending or unrevealed content.
 
 All waits are condition based (ATELIER_MOTION.whenIdle, wait_for_function).
@@ -36,6 +41,7 @@ from typing import Callable
 from playwright.sync_api import expect
 
 DESKTOP = {"width": 1440, "height": 900}
+TABLET = {"width": 900, "height": 900}
 MOBILE = {"width": 375, "height": 812}
 PAGES = [("/", "home"), ("/members/wonyoung", "member"), ("/concerts", "concerts")]
 MEMBER_IDS = ["yujin", "gaeul", "rei", "wonyoung", "liz", "leeseo"]
@@ -45,6 +51,25 @@ CLS_BUDGET = 0.1
 # 1440x900 (/members/wonyoung: her name wraps onto a second line, which the
 # shared shell cannot know before the page script runs).
 MEMBER_CLS_BUDGET = 0.01
+# How long the tablet member check holds back member-page.js, so member.html's
+# static shell ("MONOGRAPH I", a fixed day count) always paints before the
+# member renders: the worst case for shell -> render shifts, which a fast local
+# load (render before first paint) would otherwise hide. At 900 px the folio bar
+# used to wrap only once MONOGRAPH III/IV/VI was written (CLS 0.65). The home
+# folio check holds back app.js the same way. Known exception, documented in
+# README.md: from 784 to 791 px this worst case reaches 0.010-0.014 for rei,
+# wonyoung and leeseo (the shell quote loses a line when Noto Serif TC loads,
+# and their quotes are longer than the shell's).
+SHELL_FIRST_DELAY_S = 0.3
+# Home folio check: index.html paints a fixed day count ("D+1830 WITH DIVE"),
+# then app.js writes the day's count. Near the bar's one-line limit the bar used
+# to change between one and two lines on that update, at widths that depend on
+# the date. D+3,000 is the widest count through D+3,700: on that day it happened
+# from 1003 to 1013 px (CLS 0.71). 1005 and 1010 px fall on either side of the
+# 927 px (content) switch in styles/main.css.
+HOME_FOLIO_DATE = "2030-02-16T03:00:00Z"  # D+3,000 in Seoul
+HOME_FOLIO_COUNT = "D+3,000 WITH DIVE"
+HOME_FOLIO_WIDTHS = [1005, 1010]
 SETTLE_TIMEOUT_MS = 7000  # > watchdog grace (2040 ms) + sweep cadence, with CPU headroom
 FAILSAFE_MS = 4000  # scripts/motion-preflight.js
 FAILSAFE_SLACK_MS = 750
@@ -350,6 +375,12 @@ def _check_page(page, path: str, expected: str, label: str, cls_report: list[str
     return probe
 
 
+def _shell_first(route) -> None:
+    """Route handler: release a page script (member-page.js, app.js) only after the static HTML has painted."""
+    time.sleep(SHELL_FIRST_DELAY_S)
+    route.continue_()
+
+
 def _new_context(browser, viewport: dict, mobile: bool = False, reduced: bool = False):
     kwargs = {"viewport": viewport, "reduced_motion": "reduce" if reduced else "no-preference"}
     if mobile:
@@ -454,6 +485,46 @@ def run_motion_suite(
     ctx.close()
     _assert_no_new_errors(page_errors, console_errors, marks, "desktop motion pages")
     _log_pass(f"Motion desktop 1440x900: /, all {len(MEMBER_IDS)} /members/<id> (+ #member-switcher SPA switch to /members/liz), /concerts boot motion-ok/ready, settle fully after a full scroll, write GPU-only properties")
+
+    # ------------------------------------------------------------------
+    # M1b. Tablet 900x900 (single-column hero; the folio bar sits near its
+    #      one-line limit): every member page, with the static shell painted
+    #      before member-page.js renders, stays under MEMBER_CLS_BUDGET.
+    # ------------------------------------------------------------------
+    marks = (len(page_errors), len(console_errors))
+    tctx = _new_context(browser, TABLET)
+    for member_id in MEMBER_IDS:
+        path = f"/members/{member_id}"
+        label = f"tablet {path}"
+        page = open_page(tctx)
+        page.route("**/scripts/member-page.js", _shell_first)
+        page.goto(f"{origin_url}{path}", wait_until="load")
+        _assert_gpu_only(_check_page(page, path, "member", label, cls_report), label)
+        page.close()
+    tctx.close()
+    _assert_no_new_errors(page_errors, console_errors, marks, "tablet member pages")
+    _log_pass(f"Motion tablet 900x900: all {len(MEMBER_IDS)} /members/<id>, shell painted before member-page.js renders, stay under member CLS {MEMBER_CLS_BUDGET}")
+
+    # ------------------------------------------------------------------
+    # M1c. Home folio bar near its one-line limit: with the clock at D+3,000
+    #      and index.html's static day count painted before app.js writes
+    #      the count, / stays under CLS_BUDGET at 1005 and 1010 px.
+    # ------------------------------------------------------------------
+    marks = (len(page_errors), len(console_errors))
+    for width in HOME_FOLIO_WIDTHS:
+        hctx = _new_context(browser, {"width": width, "height": 900})
+        hctx.clock.set_system_time(HOME_FOLIO_DATE)
+        label = f"home folio {width}x900"
+        page = open_page(hctx)
+        page.route("**/scripts/app.js", _shell_first)
+        page.goto(f"{origin_url}/", wait_until="load")
+        _check_page(page, "/", "home", label, cls_report)
+        counter = page.locator("#debut-day-counter").text_content()
+        assert counter == HOME_FOLIO_COUNT, f"{label}: expected the clock at {HOME_FOLIO_COUNT!r}, counter reads {counter!r}"
+        page.close()
+        hctx.close()
+    _assert_no_new_errors(page_errors, console_errors, marks, "home folio")
+    _log_pass(f"Motion home folio {' and '.join(map(str, HOME_FOLIO_WIDTHS))} px at {HOME_FOLIO_COUNT}: static day count painted before app.js writes it, CLS under {CLS_BUDGET}")
 
     # ------------------------------------------------------------------
     # M2. Mobile 375x812 with touch: same audits + touch/scroll safety.
