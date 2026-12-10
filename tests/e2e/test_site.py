@@ -20,6 +20,11 @@ try:
 except ImportError:  # pragma: no cover - direct script execution
     from concert_vault_e2e import run_concert_vault_suite
 
+try:
+    from .motion_e2e import run_motion_suite
+except ImportError:  # pragma: no cover - direct script execution
+    from motion_e2e import run_motion_suite
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CHROME_PATH = "/usr/bin/google-chrome"
 DEV_SERVER_SCRIPT = REPO_ROOT / "scripts" / "dev-server.mjs"
@@ -246,6 +251,38 @@ def settle_lazy_images_and_network(page) -> None:
         "() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
     )
     page.wait_for_load_state("networkidle")
+
+
+def wait_for_motion_settled(page, selector: str | None = None, timeout_ms: int = 4000) -> bool:
+    """Wait until CSS transitions and Anime.js animations inside `selector` have finished.
+
+    Layout measurements taken mid-transition are flaky (e.g. a bottom-sheet still
+    sliding in reports a 43.99px tall close button), so measure only once the
+    motion layer is idle and no finite CSS animation is running in the subtree.
+    """
+    return page.evaluate(
+        """async ([sel, timeout]) => {
+            const deadline = performance.now() + timeout;
+            const motion = window.ATELIER_MOTION;
+            if (motion && typeof motion.whenIdle === 'function') await motion.whenIdle({ timeout });
+            const root = sel ? document.querySelector(sel) : document.documentElement;
+            const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+            const finiteRunning = () => (root ? root.getAnimations({ subtree: true }) : []).filter((a) => {
+                const iterations = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming().iterations : 1;
+                return a.playState === 'running' && iterations !== Infinity;
+            });
+            while (performance.now() < deadline) {
+                const idle = !motion || typeof motion.isIdle !== 'function' || motion.isIdle();
+                if (idle && finiteRunning().length === 0) {
+                    await frame();
+                    return true;
+                }
+                await frame();
+            }
+            return false;
+        }""",
+        [selector, timeout_ms],
+    )
 
 
 def main() -> int:
@@ -819,6 +856,7 @@ def main() -> int:
             expect(page_m.locator("#member-modal")).to_have_class(re.compile(r"\bis-open\b"))
             first_member = page_m.locator("#dossier-title").inner_text().strip()
             page_m.locator("#member-modal .dossier").evaluate("el => { el.scrollTop = 300; }")
+            wait_for_motion_settled(page_m, "#member-modal")
             dossier_close_box = page_m.locator("#dossier-close-btn").bounding_box()
             assert (
                 dossier_close_box
@@ -853,6 +891,7 @@ def main() -> int:
             expect(page_m.locator("#stage-modal")).to_have_class(re.compile(r"\bis-open\b"))
             first_stage = page_m.locator("#stage-modal-title").inner_text().strip()
             page_m.locator("#stage-modal .stage-playbill").evaluate("el => { el.scrollTop = 300; }")
+            wait_for_motion_settled(page_m, "#stage-modal")
             stage_close_box = page_m.locator("#stage-modal-close-btn").bounding_box()
             assert (
                 stage_close_box
@@ -1416,6 +1455,19 @@ def main() -> int:
             # H. 演唱會專區 / Concert Vault (/concerts) E2E
             # ------------------------------------------------------------------
             run_concert_vault_suite(
+                browser,
+                origin_url,
+                attach_network_and_error_guards,
+                page_errors,
+                console_errors,
+                failed_requests,
+                bad_local_responses,
+            )
+
+            # ------------------------------------------------------------------
+            # I. Motion layer (Anime.js) guardrails E2E
+            # ------------------------------------------------------------------
+            run_motion_suite(
                 browser,
                 origin_url,
                 attach_network_and_error_guards,

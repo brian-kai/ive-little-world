@@ -6,13 +6,24 @@
   "scripts": {
     "dev": "node scripts/dev-server.mjs",
     "build": "node scripts/verify-build.mjs",
+    "lint": "eslint . && node scripts/build-anime-vendor.mjs --check",
+    "typecheck": "tsc -p tsconfig.json",
+    "vendor:anime": "node scripts/build-anime-vendor.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "verify:formal": "node tests/formal/verify-invariants.mjs",
     "test:e2e": "python3 tests/e2e/test_site.py",
     "bench": "node scripts/benchmark.mjs",
-    "test": "npm run build && npm run test:unit && npm run verify:formal && npm run test:e2e"
+    "test": "npm run lint && npm run typecheck && npm run build && npm run test:unit && npm run verify:formal && npm run test:e2e"
   },
   "dependencies": {
+    "animejs": "5.0.1",
     "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "globals": "17.15.0",
+    "typescript": "7.0.2"
   }
 }

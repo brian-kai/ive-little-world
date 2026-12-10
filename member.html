@@ -38,10 +38,27 @@
     type="font/woff2"
     crossorigin
   />
+  <script src="/scripts/motion-preflight.js"></script>
   <link rel="stylesheet" href="/styles/fonts.css" />
   <link rel="stylesheet" href="/styles/main.css" />
   <link rel="stylesheet" href="/styles/member-page.css" />
   <link rel="stylesheet" href="/styles/mobile-ux.css" />
+  <link rel="stylesheet" href="/styles/motion.css" />
+  <!-- Motion layer: preload the whole static module graph (kept in sync with its imports by scripts/verify-build.mjs) so the async entry boots without an import waterfall. -->
+  <link rel="modulepreload" href="/scripts/motion/vendor/anime.esm.min.js" />
+  <link rel="modulepreload" href="/scripts/motion/index.js" />
+  <link rel="modulepreload" href="/scripts/motion/core.js" />
+  <link rel="modulepreload" href="/scripts/motion/tokens.js" />
+  <link rel="modulepreload" href="/scripts/motion/guards.js" />
+  <link rel="modulepreload" href="/scripts/motion/hero.js" />
+  <link rel="modulepreload" href="/scripts/motion/hero-plan.js" />
+  <link rel="modulepreload" href="/scripts/motion/cards.js" />
+  <link rel="modulepreload" href="/scripts/motion/cards-grids.js" />
+  <link rel="modulepreload" href="/scripts/motion/cards-feedback.js" />
+  <link rel="modulepreload" href="/scripts/motion/cards-drag.js" />
+  <link rel="modulepreload" href="/scripts/motion/cards-helpers.js" />
+  <link rel="modulepreload" href="/scripts/motion/scroll.js" />
+  <link rel="modulepreload" href="/scripts/motion/overlays.js" />
 </head>
 <body class="member-page" data-member-id="yujin">
   <a href="#main-content" class="sr-only">跳至主要內容</a>
@@ -393,5 +410,6 @@
   <script src="/scripts/member-profiles-data.js"></script>
   <script src="/scripts/shared.js"></script>
   <script src="/scripts/member-page.js"></script>
+  <script type="module" async src="/scripts/motion/index.js"></script>
 </body>
 </html>
