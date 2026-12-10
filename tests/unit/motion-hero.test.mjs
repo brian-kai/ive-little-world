@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { forAll, genInt } from "./_lib/prop.mjs";
 import { DISTANCE, DURATION, LIMITS, SCALE, STAGGER, springEase } from "../../scripts/motion/tokens.js";
 import {
-  CADENCE, CROP_MARK, HERO_ATTR, HERO_ROOTS, ORNAMENT_ATTR, PLATE_ZOOM, REFRESH_BUDGET_MS,
+  CADENCE, CROP_MARK, HERO_ATTR, HERO_ROOTS, LCP_TEXT, ORNAMENT_ATTR, PLATE_ZOOM, REFRESH_BUDGET_MS,
   REFRESH_SEAL_SETTLE_MS, SEAL_SCALE_FROM, SEAL_SETTLE_MS, SPRING_TOLERANCE_MS, TITLE_AT, TRANSFORM_KEYS,
   animatedCount, beatEnd, beatMovesTransform, cropMarkPaths, heroPlan, isHeroPage,
   planEnd, preHideSelectors, sealSpring, staggerStepFor, switchPlan
@@ -124,7 +124,8 @@ test("rhythm: h1 within 150 ms, overlapping beats, sequence ends within the entr
   assert.ok(TITLE_AT > 0 && TITLE_AT <= 150, `TITLE_AT=${TITLE_AT}`);
   for (const page of PAGES) {
     const plan = heroPlan(page);
-    assert.equal(plan.find((b) => b.id === "title")?.at, TITLE_AT, `${page}: h1 beat at TITLE_AT`);
+    const h1IsLcp = LCP_TEXT[page].some((sel) => /\btitle\b/.test(sel));
+    assert.equal(plan.find((b) => b.id === "title")?.at, h1IsLcp ? undefined : TITLE_AT, `${page}: h1 beat at TITLE_AT (none when the h1 is LCP text)`);
     assert.equal(Math.min(...plan.map((b) => b.at)), 0, `${page}: starts immediately`);
     const end = planEnd(plan);
     assert.ok(end >= 1000 && end <= LIMITS.maxEntranceMs, `${page}: ends at ${end} ms`);
@@ -198,6 +199,28 @@ test("LCP plates are never hidden; interactive elements only fade while their ro
     for (const b of plan.filter((x) => ["cta", "actions", "toc"].includes(x.id))) {
       const row = plan.find((x) => x.id === `${b.id}Row`);
       assert.ok(row && row.at === b.at && !row.hide && row.from.opacity === undefined && beatMovesTransform(row), `${page}/${b.id}: container carries the rise`);
+    }
+  }
+});
+
+test("LCP text is shown from first paint: no beat hides or moves it and CSS never pre-hides it", () => {
+  const css = heroCssRules();
+  assert.deepEqual(Object.keys(LCP_TEXT).sort(), [...PAGES].sort());
+  for (const page of PAGES) {
+    assert.ok(LCP_TEXT[page].length > 0, `${page}: LCP text declared`);
+    for (const sel of LCP_TEXT[page]) {
+      for (const token of selectorTokens(sel)) assert.ok(tokenInMarkup(token, HTML[page]), `${page}: ${JSON.stringify(token)} in the static markup`);
+      const last = selectorTokens(sel).at(-1);
+      for (const b of heroPlan(page)) {
+        const targets = b.selector.split(",").map((part) => part.trim());
+        assert.ok(!targets.includes(sel), `${page}/${b.id} does not target LCP text ${sel}`);
+        const tail = selectorTokens(targets.at(-1) ?? "").at(-1);
+        assert.notDeepEqual(tail, last, `${page}/${b.id}: no beat ends on the LCP node (${sel})`);
+      }
+      assert.ok(!preHideSelectors(page).includes(sel), `${page}: ${sel} never pre-hidden`);
+      for (const rule of css) {
+        assert.ok(!rule.selectors.some((s) => s.endsWith(sel)), `${page}: no [hero] CSS rule styles ${sel}`);
+      }
     }
   }
 });

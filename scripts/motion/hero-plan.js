@@ -12,6 +12,9 @@
    - `hide` beats start hidden: CSS pre-hides their static nodes until
      `motion-ready` (styles/motion.css [hero]) and setup marks them pending.
    - The LCP images are never hidden — only their transform moves (`media`).
+   - LCP text (LCP_TEXT) is never hidden or moved either: it is shown from
+     first paint and the entrance plays around it, so the motion layer adds no
+     LCP delay (hiding it until the module boots cost 0.25–0.6 s).
    - Interactive elements (buttons, links) only fade; their row container
      carries the rise, so hover/press transforms owned by the cards module
      never fight the entrance. The masthead (sticky UI) only fades.
@@ -57,7 +60,7 @@ import { DISTANCE, DURATION, LIMITS, SCALE, SPRING, STAGGER, cappedStaggerStep }
 
 /** Beat grid: every entrance beat starts on a multiple of this step. */
 export const CADENCE = STAGGER.base;
-/** The h1 starts here (≤ 150 ms after the sequence starts). */
+/** The h1 starts here (≤ 150 ms after the sequence starts), unless it is LCP text. */
 export const TITLE_AT = 2 * CADENCE;
 /** LCP plates settle from a gentle zoom: the mirror image of SCALE.enter (1.04). */
 export const PLATE_ZOOM = 2 - SCALE.enter;
@@ -94,6 +97,20 @@ const MEMBER = HERO_ROOTS.member;
 const CONCERTS = HERO_ROOTS.concerts;
 const PORTRAIT = "#member-portrait-figure";
 
+/**
+ * Largest Contentful Paint text per page: the block measured as the LCP
+ * element on at least one viewport (home: the lead paragraph at 375 px,
+ * member: the hero quote at 375 px, concerts: the h1 at 1440 and 375 px; the
+ * other LCP elements are the plates, see `media`). Entrances never hide or
+ * move these nodes — no beat targets them and CSS never pre-hides them —
+ * because LCP only counts a node once it paints with non-zero opacity.
+ */
+export const LCP_TEXT = Object.freeze({
+  home: Object.freeze([`${HOME} .hero__lead`]),
+  member: Object.freeze(["#member-hero-quote"]),
+  concerts: Object.freeze([`${CONCERTS} [data-concert-intro-title]`])
+});
+
 /** @param {Beat} spec @returns {Readonly<Beat>} */
 const defineBeat = (spec) => Object.freeze({ ...spec, from: Object.freeze({ ...spec.from }) });
 
@@ -108,7 +125,6 @@ const PLANS = Object.freeze({
     defineBeat({ id: "crop", selector: `${HOME} [${ORNAMENT_ATTR}="crop"]`, at: 3 * CADENCE, duration: DURATION.draw, ease: "inOut", from: { opacity: 0 }, hide: true, draw: true }),
     defineBeat({ id: "titleAccent", selector: `${HOME} .hero__title-accent`, at: 5 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "subtitle", selector: `${HOME} .hero__subtitle`, at: 6 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
-    defineBeat({ id: "lead", selector: `${HOME} .hero__lead`, at: 7 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "seal", selector: `${HOME} [${ORNAMENT_ATTR}="seal"]`, at: 7 * CADENCE, duration: SEAL_SETTLE_MS, ease: "seal", from: { opacity: 0, scale: SEAL_SCALE_FROM, rotate: -SEAL_TURN_DEG }, hide: true }),
     defineBeat({ id: "ctaRow", selector: `${HOME} .hero__cta`, at: 8 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { y: DISTANCE.sm } }),
     defineBeat({ id: "cta", selector: `${HOME} .hero__cta > *`, at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0 }, step: STAGGER.base, hide: true }),
@@ -125,7 +141,6 @@ const PLANS = Object.freeze({
     defineBeat({ id: "crop", selector: `${PORTRAIT} [${ORNAMENT_ATTR}="crop"]`, at: 3 * CADENCE, duration: DURATION.draw, ease: "inOut", from: { opacity: 0 }, hide: true, draw: true, rendered: true, absent: true }),
     defineBeat({ id: "native", selector: "#member-name-native", at: 5 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "french", selector: "#member-french-title", at: 6 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
-    defineBeat({ id: "quote", selector: "#member-hero-quote", at: 7 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "seal", selector: "#member-portrait-seal", at: 7 * CADENCE, duration: SEAL_SETTLE_MS, ease: "seal", from: { opacity: 0, scale: SEAL_SCALE_FROM, rotate: -SEAL_TURN_DEG }, hide: true, rendered: true }),
     defineBeat({ id: "factsGrid", selector: "#member-facts-grid", at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0 }, hide: true }),
     defineBeat({ id: "facts", selector: "#member-facts-grid .member-fact > *", at: 8 * CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0, y: DISTANCE.xs }, step: STAGGER.tight, hide: true, rendered: true, absent: true }),
@@ -137,7 +152,6 @@ const PLANS = Object.freeze({
     defineBeat({ id: "masthead", selector: "#masthead .masthead__inner > *", at: 0, duration: DURATION.base, ease: "editorial", from: { opacity: 0 }, step: STAGGER.tight, hide: true }),
     defineBeat({ id: "eyebrowLine", selector: `${CONCERTS} .hero__eyebrow-line`, at: 0, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, scaleX: 0 }, hide: true }),
     defineBeat({ id: "eyebrow", selector: `${CONCERTS} [data-concert-intro-eyebrow]`, at: CADENCE, duration: DURATION.base, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
-    defineBeat({ id: "title", selector: `${CONCERTS} [data-concert-intro-title]`, at: TITLE_AT, duration: DURATION.hero, ease: "editorial", from: { opacity: 0, y: DISTANCE.md }, hide: true }),
     defineBeat({ id: "ledger", selector: `${CONCERTS} .concert-vault__ledger`, at: 3 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.md }, hide: true }),
     defineBeat({ id: "lede", selector: `${CONCERTS} [data-concert-intro-lede]`, at: 6 * CADENCE, duration: DURATION.slow, ease: "editorial", from: { opacity: 0, y: DISTANCE.sm }, hide: true }),
     defineBeat({ id: "crop", selector: `${CONCERTS} [${ORNAMENT_ATTR}="crop"]`, at: 3 * CADENCE, duration: DURATION.draw, ease: "inOut", from: { opacity: 0 }, hide: true, draw: true }),
