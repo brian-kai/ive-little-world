@@ -55,6 +55,18 @@ export const CARD_SELECTOR = [
   ".member-stage-card", ".member-letter-card", ".member-adjacent-card"
 ].join(", ");
 
+/**
+ * Buttons whose legacy CSS hover lift (`transform: translateY(-1px)`) the [cards]
+ * CSS neutralizes on fine pointers; the feedback module springs that lift
+ * instead. Same selectors as the `:hover { transform: none }` rule in
+ * styles/motion.css (a unit test keeps both lists in step).
+ */
+export const HOVER_BUTTON_SELECTOR = [
+  ".btn-primary", ".btn-outline", ".stage-vault-teaser__btn",
+  "button#member-bias-btn", "a#member-write-letter-cta", "button#member-chord-btn",
+  "button#member-next-quote-btn", "button#member-letter-submit"
+].join(", ");
+
 /** Buttons, tabs and chips with press feedback (fine pointer only; touch keeps the legacy :active rules). */
 export const PRESS_SELECTOR = [
   ".btn-primary", ".btn-outline", ".btn-editorial-sm", ".btn-bgm-header", ".btn-salon",
@@ -78,10 +90,24 @@ export const TAB_KEY_ATTRS = Object.freeze([
   "data-filter", "data-era-filter", "data-sanctuary-tab", "data-stage-filter", "data-concert-filter", "data-member-id", "id"
 ]);
 
-/** Feedback targets, all derived from the motion tokens. */
+/**
+ * Hover lift of the buttons in HOVER_BUTTON_SELECTOR, in px: parity with their
+ * legacy CSS `:hover { transform: translateY(-1px) }` (styles/main.css,
+ * styles/member-page.css), which the [cards] CSS hands over to the springs.
+ */
+export const BUTTON_LIFT_PX = 1;
+
+/**
+ * Which hover target an element gets: cards lift and grow, buttons only rise.
+ * @typedef {"card" | "button"} FeedbackKind
+ */
+
+/** Feedback targets, derived from the motion tokens (button hover: legacy lift parity). */
 export const FEEDBACK = Object.freeze({
   rest: Object.freeze({ y: 0, scale: 1 }),
   hover: Object.freeze({ y: -DISTANCE.xs, scale: SCALE.hover }),
+  /** Buttons keep the legacy 1px hover lift, now sprung; no scale keeps their labels crisp. */
+  buttonHover: Object.freeze({ y: -BUTTON_LIFT_PX, scale: 1 }),
   press: Object.freeze({ y: 0, scale: SCALE.press }),
   /** Tabs pop at half the badge pop amplitude: crisp, never cartoonish. */
   popPeak: 1 + (SCALE.pop - 1) / 2
@@ -268,12 +294,13 @@ export function readInlineMotion(opacity, transform, fallback) {
 }
 
 /**
- * Feedback target for a hover/press state.
- * @param {{ hover?: boolean, press?: boolean }} state
+ * Feedback target for a hover/press state: press wins, then the hover lift of
+ * the element's kind (cards by default), else rest.
+ * @param {{ hover?: boolean, press?: boolean, kind?: FeedbackKind }} state
  */
-export function feedbackTarget({ hover = false, press = false } = {}) {
+export function feedbackTarget({ hover = false, press = false, kind = "card" } = {}) {
   if (press) return FEEDBACK.press;
-  if (hover) return FEEDBACK.hover;
+  if (hover) return kind === "button" ? FEEDBACK.buttonHover : FEEDBACK.hover;
   return FEEDBACK.rest;
 }
 

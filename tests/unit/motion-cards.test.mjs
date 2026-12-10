@@ -8,8 +8,8 @@ import { forAll, genInt } from "./_lib/prop.mjs";
 import { DISTANCE, DURATION, LIMITS, SCALE, SCROLL, STAGGER, cappedStaggerStep } from "../../scripts/motion/tokens.js";
 import cards from "../../scripts/motion/cards.js";
 import {
-  CARD_SELECTOR, ENTER_RATIO, FEEDBACK, GRID_SPECS, NEVER_SELECTOR, PRESS_SELECTOR, TAB_KEY_ATTRS, TAB_SELECTOR, TILT_MAX_DEG,
-  classifyBox, directChildSelector, feedbackTarget, gridColumns, intersectsViewport, maxGridDistance, newItemFlags,
+  BUTTON_LIFT_PX, CARD_SELECTOR, ENTER_RATIO, FEEDBACK, GRID_SPECS, HOVER_BUTTON_SELECTOR, NEVER_SELECTOR, PRESS_SELECTOR,
+  TAB_KEY_ATTRS, TAB_SELECTOR, TILT_MAX_DEG, classifyBox, directChildSelector, feedbackTarget, gridColumns, intersectsViewport, maxGridDistance, newItemFlags,
   newItemIds, parseEnterRatio, readInlineMotion, shouldAnimateBatch, staggerPlan, textKey, tiltFor
 } from "../../scripts/motion/cards-helpers.js";
 
@@ -165,9 +165,55 @@ test("feedback targets and tilt are derived from tokens and stay restrained", ()
   assert.ok(tiltFor(DISTANCE.xs / 2) > 0 && tiltFor(DISTANCE.xs / 2) < TILT_MAX_DEG);
 });
 
+test("button hover target: legacy 1px lift, press wins, cards stay the default kind", () => {
+  assert.equal(BUTTON_LIFT_PX, 1);
+  assert.deepEqual(FEEDBACK.buttonHover, { y: -BUTTON_LIFT_PX, scale: 1 });
+  assert.ok(Object.isFrozen(FEEDBACK.buttonHover));
+  assert.ok(Math.abs(FEEDBACK.buttonHover.y) < Math.abs(FEEDBACK.hover.y), "buttons rise less than cards");
+  for (const kind of ["card", "button", undefined]) {
+    for (const hover of [false, true]) {
+      for (const press of [false, true]) {
+        const expected = press ? FEEDBACK.press
+          : hover ? (kind === "button" ? FEEDBACK.buttonHover : FEEDBACK.hover)
+            : FEEDBACK.rest;
+        assert.equal(feedbackTarget({ hover, press, kind }), expected, `hover=${hover} press=${press} kind=${kind}`);
+      }
+    }
+  }
+});
+
+test("every neutralized legacy hover lift is re-created by a spring (CSS <-> JS parity)", () => {
+  const css = read("styles/motion.css");
+  const section = css.slice(css.indexOf("/* ===== [cards]"), css.indexOf("/* ===== [/cards]")).replace(/\/\*[\s\S]*?\*\//g, "");
+  const neutralized = [...section.matchAll(/([^{}]+)\{\s*transform\s*:\s*none\s*;?\s*\}/g)]
+    .flatMap(([, selector]) => selectorList(selector.replace(/@media[^{]*\{/g, "").trim()))
+    .filter((part) => part.endsWith(":hover"))
+    .map((part) => part.replace(/^html\.motion-ok\s+/, "").replace(/:hover$/, ""));
+  const buttons = selectorList(HOVER_BUTTON_SELECTOR);
+  const cardsList = selectorList(CARD_SELECTOR);
+  assert.ok(neutralized.length > buttons.length, "the [cards] CSS hands legacy hover transforms over");
+  for (const sel of neutralized) {
+    assert.ok(buttons.includes(sel) || cardsList.some((card) => sel.endsWith(card)), `${sel} lost its hover lift`);
+  }
+  for (const sel of buttons) assert.ok(neutralized.includes(sel), `${sel} is lifted by JS but its CSS lift is not neutralized`);
+
+  const legacy = ["styles/main.css", "styles/member-page.css"].map(read).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = [...legacy.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const lift = `translateY(${FEEDBACK.buttonHover.y}px)`;
+  for (const sel of buttons) {
+    const own = rules.filter(([, selector]) => selectorList(selector.trim()).includes(`${sel}:hover`));
+    assert.ok(own.some(([, , body]) => body.includes(lift)), `${sel}:hover legacy lift is ${lift}`);
+  }
+  const press = selectorList(PRESS_SELECTOR);
+  for (const sel of buttons) {
+    const bare = sel.replace(/^[a-z]+(?=#)/, "");
+    assert.ok(press.includes(bare), `${sel} also gets press feedback`);
+  }
+});
+
 test("selector lists never target legacy-owned transforms and tabs are pressable", () => {
   const never = selectorList(NEVER_SELECTOR);
-  for (const list of [CARD_SELECTOR, PRESS_SELECTOR, TAB_SELECTOR]) {
+  for (const list of [CARD_SELECTOR, HOVER_BUTTON_SELECTOR, PRESS_SELECTOR, TAB_SELECTOR]) {
     for (const sel of selectorList(list)) for (const banned of never) assert.ok(!sel.includes(banned), `${sel} targets ${banned}`);
   }
   const press = new Set(selectorList(PRESS_SELECTOR));
