@@ -129,14 +129,11 @@ test("targets: every page has section selectors, timelines are well formed", () 
   assert.equal(LEGACY_VISIBLE_CLASS, "is-visible");
 });
 
-test("fade-only reveals: SVG nodes and the measured catalog toolbar never translate", () => {
-  const HTML_NS = "http://www.w3.org/1999/xhtml";
-  const SVG_NS = "http://www.w3.org/2000/svg";
-  /** @param {string} namespaceURI @param {string[]} matching selectors the stub element matches */
-  const stub = (namespaceURI, matching = []) => ({ namespaceURI, matches: (/** @type {string} */ sel) => matching.includes(sel) });
-  assert.equal(fadesOnly(stub(SVG_NS)), true, "any SVG element fades (core's rise would write the y attribute)");
-  assert.equal(fadesOnly(stub(HTML_NS)), false, "plain HTML targets rise");
-  for (const sel of FADE_ONLY) assert.equal(fadesOnly(stub(HTML_NS, [sel])), true, `${sel} fades`);
+test("fade-only reveals: the measured catalog toolbar never translates", () => {
+  /** @param {string[]} matching selectors the stub element matches */
+  const stub = (matching = []) => ({ matches: (/** @type {string} */ sel) => matching.includes(sel) });
+  assert.equal(fadesOnly(stub()), false, "other targets rise");
+  for (const sel of FADE_ONLY) assert.equal(fadesOnly(stub([sel])), true, `${sel} fades`);
   assert.ok(Object.isFrozen(FADE_ONLY));
   assert.ok(
     SECTION_TARGETS.concerts.some((sel) => FADE_ONLY.some((fade) => sel.endsWith(fade))),

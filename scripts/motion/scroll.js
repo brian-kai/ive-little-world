@@ -12,8 +12,8 @@
       Targets entering on the same frame are revealed as one capped stagger;
       targets already above the viewport (deep links, scroll restoration,
       fast jumps) settle instantly. Settled `.reveal` elements also receive
-      the legacy `.is-visible` class. The catalog toolbar (and any SVG
-      target) fades without rising — see FADE_ONLY.
+      the legacy `.is-visible` class. The catalog toolbar fades without
+      rising — see FADE_ONLY.
    2. Timelines: `#chronicle-list` and `#member-milestones-list` get a gold
       progress hairline (decorative, aria-hidden) whose scaleY is scrubbed by
       onScroll({ sync: true }); milestones re-arm when a member switch
@@ -71,19 +71,16 @@ export const SECTION_TARGETS = Object.freeze({
  * Reveal targets that fade in place instead of rising. The catalog toolbar
  * holds the search field, sort menu and filter pills, which are measured and
  * tapped right after being scrolled to; a translate still in flight would skew
- * their boxes. SVG nodes always fade too: the shared rise animates `y`, which
- * on SVG elements is a geometry attribute rather than a transform.
+ * their boxes by sub-pixel amounts.
  */
 export const FADE_ONLY = Object.freeze([".concert-toolbar > *"]);
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 /**
- * @param {Pick<Element, "namespaceURI" | "matches">} el
+ * @param {Pick<Element, "matches">} el
  * @returns {boolean} true when the element should reveal with opacity only
  */
 export function fadesOnly(el) {
-  return el.namespaceURI === SVG_NS || FADE_ONLY.some((selector) => el.matches(selector));
+  return FADE_ONLY.some((selector) => el.matches(selector));
 }
 
 /** Timeline lists and the items revealed one by one inside them. */
