@@ -29,8 +29,9 @@ a.member-masthead__vault-link:hover { background: var(--ink-primary); border-col
 .member-masthead__bias-badge#member-header-bias-badge[hidden] { display: none; }
 .member-masthead__progress#member-reading-progress { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0%; background: var(--member-accent, var(--gold)); transition: width 80ms linear; pointer-events: none; }
 section.member-hero#member-hero { padding-block: clamp(2.25rem, 5vw, 4.25rem) clamp(3rem, 6vw, 5.25rem); background-color: var(--member-bg, #F7F1E5); border-bottom: 1px solid var(--hairline); }
-.member-hero__grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: clamp(2rem, 5vw, 4.75rem); align-items: center; }
-.member-hero__grid > * { min-width: 0; }
+/* Columns stretch to the row and centre their own content (looks the same as align-items: center), so the column boxes never move (CLS) when a member's rendered hero is taller than the first-paint shell. */
+.member-hero__grid { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: clamp(2rem, 5vw, 4.75rem); align-items: stretch; }
+.member-hero__grid > * { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .member-hero__editorial { min-width: 0; }
 .member-hero__eyebrow#member-eyebrow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.8rem; margin: 0 0 1.1rem; }
 .member-hero__eyebrow#member-eyebrow .kicker { color: var(--member-accent, var(--gold)); }

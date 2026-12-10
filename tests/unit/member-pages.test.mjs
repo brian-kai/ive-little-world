@@ -33,6 +33,7 @@ const {
   computeMemberAdjacent,
   computeAgeAndCountdown,
   hexToRgba,
+  buildHeroContent,
   getOrCreateDeviceToken,
   validateMemberProfilesData,
   escapeHtml,
@@ -340,6 +341,54 @@ test("escapeHtml and initMemberPage behave safely in Node environment", () => {
     "&lt;script&gt;alert(&quot;x&quot; &amp; &#39;y&#39;)&lt;/script&gt;"
   );
   assert.equal(initMemberPage(), null);
+});
+
+/** Inner HTML of the element with this id in a static HTML document. */
+function innerHtmlById(html, id) {
+  const open = new RegExp(`<([a-zA-Z][\\w-]*)\\b[^>]*\\sid="${id}"[^>]*>`).exec(html);
+  assert.ok(open, `#${id} exists`);
+  const start = open.index + open[0].length;
+  const tags = new RegExp(`<(/?)${open[1]}\\b[^>]*>`, "g");
+  tags.lastIndex = start;
+  let depth = 1;
+  for (let m = tags.exec(html); m; m = tags.exec(html)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return html.slice(start, m.index);
+  }
+  assert.fail(`#${id} is never closed`);
+}
+
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+const decodeEntities = (s) => s.replace(/&(amp|lt|gt|quot|#39);/g, (_, name) => ENTITIES[name]);
+const textOf = (fragment) => decodeEntities(fragment.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+const markupOf = (fragment) => decodeEntities(fragment.replace(/>\s+</g, "><").trim());
+// The birthday fact's age and countdown change with the date; its shape does not.
+const anyDay = (s) => s.replace(/（\d+ 歲 · (?:距離生日 \d+ 天|今日壽星 · Happy Birthday)）/g, "（N 歲 · …）");
+
+test("member.html hero shell mirrors the hero member-page.js renders, so rendering only swaps text (no CLS)", () => {
+  const html = fs.readFileSync(path.join(repoRoot, "member.html"), "utf8");
+  const { memberId: defaultId, isFallback } = resolveMemberIdFromLocation("/member.html", "", "", profilesData.memberOrder);
+  assert.equal(isFallback, true);
+  assert.match(html, new RegExp(`<body\\b[^>]*\\sdata-member-id="${defaultId}"`));
+
+  const member = atelierData.members.find((m) => m.id === defaultId);
+  const hero = buildHeroContent(member, profilesData.profiles[defaultId]);
+  for (const [id, text] of Object.entries(hero.text)) {
+    assert.equal(textOf(innerHtmlById(html, id)), text, `#${id}`);
+  }
+  assert.ok(hero.quoteHtml, "default member has a signature quote");
+  assert.equal(markupOf(innerHtmlById(html, "member-hero-quote")), markupOf(hero.quoteHtml));
+  assert.equal(anyDay(markupOf(innerHtmlById(html, "member-facts-grid"))), anyDay(markupOf(hero.factsHtml)));
+  // Same number format as the rendered counter (toLocaleString("en-US")).
+  assert.match(textOf(innerHtmlById(html, "member-debut-counter")), /^D\+\d{1,3}(?:,\d{3})* WITH DIVE$/);
+
+  // Every member renders the shell's structure: a bilingual quote and six facts.
+  for (const id of EXPECTED_MEMBER_IDS) {
+    const m = atelierData.members.find((x) => x.id === id);
+    const h = buildHeroContent(m, profilesData.profiles[id]);
+    assert.match(h.quoteHtml ?? "", /^<p>「[^<]+」<\/p><span class="member-hero__quote-en">[^<]+<\/span>$/, `${id} quote`);
+    assert.equal(h.factsHtml.match(/<div class="member-fact">/g)?.length, 6, `${id} facts`);
+  }
 });
 
 test("createAppServer serves all member profile routes and blocks traversal/private paths with 404", async (t) => {

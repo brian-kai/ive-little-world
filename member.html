@@ -68,7 +68,7 @@
     <div class="container folio-bar__inner">
       <span id="member-folio-no">MONOGRAPH I — ATELIER IVE ARCHIVE</span>
       <span class="folio-bar__meta-desktop">EST. 2021.12.01 · LES SIX MUSES COLLECTOR'S DOSSIER</span>
-      <span class="folio-bar__counter" id="member-debut-counter">D+1830 WITH DIVE</span>
+      <span class="folio-bar__counter" id="member-debut-counter">D+1,836 WITH DIVE</span>
     </div>
   </div>
 
@@ -102,6 +102,10 @@
          I. HERO MONOGRAPH SPREAD
          ==================================================================== -->
     <section class="member-hero" id="member-hero" aria-labelledby="member-name-en">
+      <!-- First-paint shell: mirrors what scripts/member-page.js renders for the
+           default member (quote with its English line, six facts), so rendering
+           only swaps text and the hero keeps its layout (no CLS). Keep it in step
+           with renderHero() and the profile data. -->
       <div class="container member-hero__grid">
         <div class="member-hero__editorial">
           <div class="member-hero__eyebrow" id="member-eyebrow">
@@ -113,10 +117,18 @@
           <div class="member-hero__french" id="member-french-title">Le Soleil · 晨光領航者</div>
 
           <blockquote class="member-hero__quote" id="member-hero-quote">
-            「無論走到哪個舞台，只要聽見 DIVE 的聲音，就能重新找回最篤定的光芒。」
+            <p>「在聚光燈亮起之前，先讓自己成為能照亮彼此的光；只要我們並肩站上舞台，就能飛往更高的天空。」</p>
+            <span class="member-hero__quote-en">Before the spotlights rise, let us become the light that steadies one another—together, every horizon opens.</span>
           </blockquote>
 
-          <div class="member-facts-grid" id="member-facts-grid" aria-label="成員檔案基本資料"></div>
+          <div class="member-facts-grid" id="member-facts-grid" aria-label="成員檔案基本資料">
+            <div class="member-fact"><div class="member-fact__label">生日與年齡 Birthday</div><div class="member-fact__val">2003.09.01（23 歲 · 距離生日 265 天）</div></div>
+            <div class="member-fact"><div class="member-fact__label">出生地 Birthplace</div><div class="member-fact__val">韓國 大田廣域市</div></div>
+            <div class="member-fact"><div class="member-fact__label">身高與星座 Height / Zodiac</div><div class="member-fact__val">173 cm · 處女座 · Virgo</div></div>
+            <div class="member-fact"><div class="member-fact__label">DIVE 暱稱 Moniker</div><div class="member-fact__val">安狗狗 / 隊長俞真</div></div>
+            <div class="member-fact"><div class="member-fact__label">官方角色 MINIVE</div><div class="member-fact__val">GANGANJI · 강안지 · 黃金小狗</div></div>
+            <div class="member-fact"><div class="member-fact__label">二專個人曲 Solo Track</div><div class="member-fact__val">Force (REVIVE+)</div></div>
+          </div>
 
           <div class="member-hero__actions">
             <button type="button" id="member-bias-btn" aria-pressed="false">
